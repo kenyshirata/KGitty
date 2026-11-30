@@ -868,4 +868,5 @@ kgLang("ja", "日本語", {
   "No stashes": "スタッシュなし",
   "There are no local changes to save.": "保存するローカルの変更がありません。",
   "Recent stashes and snapshots": "最近のスタッシュとスナップショット",
+  "Loading repository…": "リポジトリを読み込み中…",
 });

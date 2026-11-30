@@ -868,4 +868,5 @@ kgLang("zh-CN", "简体中文", {
   "No stashes": "没有储藏",
   "There are no local changes to save.": "没有可保存的本地更改。",
   "Recent stashes and snapshots": "最近的储藏和快照",
+  "Loading repository…": "正在加载仓库…",
 });

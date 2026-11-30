@@ -868,4 +868,5 @@ kgLang("pt-BR", "Português (Brasil)", {
   "No stashes": "Nenhum stash",
   "There are no local changes to save.": "Não há alterações locais para salvar.",
   "Recent stashes and snapshots": "Stashes recentes e snapshots",
+  "Loading repository…": "Carregando repositório…",
 });

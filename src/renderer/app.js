@@ -200,8 +200,25 @@ async function pickAndOpen() {
   if (dir) openRepo(dir);
 }
 
+// Feedback while a repository loads: a thin moving bar under the toolbar for every refresh, and, when nothing is
+// on screen yet (the repository was just opened), a message with a spinner where the commits will appear.
+let loadingCount = 0;
+function showLoading(first) {
+  loadingCount++;
+  $('#loadbar').classList.remove('hidden');
+  if (!first) return;
+  const name = state.repo ? state.repo.split(/[\\/]/).pop() : '';
+  $('#commit-list').innerHTML = `<div class="repo-loading"><span class="spinner"></span><span>${esc(window.t('Loading repository…'))}</span><small data-no-i18n>${esc(name)}</small></div>`;
+  $('#sb-refs').innerHTML = `<div class="repo-loading small"><span class="spinner"></span><span>${esc(window.t('Loading…'))}</span></div>`;
+  listDrawn = '';
+}
+function hideLoading() {
+  if (--loadingCount <= 0) { loadingCount = 0; $('#loadbar').classList.add('hidden'); }
+}
+
 async function refresh() {
   if (!state.repo) return;
+  showLoading(!state.commits.length);
   // The user may switch tabs (or open the repository manager) while this runs; then the results and any error
   // belong to a repository that is no longer shown, so they are dropped.
   const repo = state.repo;
@@ -216,7 +233,9 @@ async function refresh() {
     updateSyncBadges();
     $('#repo-title .rt-branch-name').textContent = state.head || (state.headHash ? state.headHash.slice(0, 7) + ' (detached)' : '');
   } catch (e) {
-    if (state.repo === repo) setStatus(e.message.split('\n')[0], true);
+    if (state.repo === repo) { setStatus(e.message.split('\n')[0], true); renderSidebar(); renderList(); }
+  } finally {
+    hideLoading();
   }
 }
 

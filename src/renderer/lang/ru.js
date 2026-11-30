@@ -868,4 +868,5 @@ kgLang("ru", "Русский", {
   "No stashes": "Нет stash",
   "There are no local changes to save.": "Нет локальных изменений для сохранения.",
   "Recent stashes and snapshots": "Последние stash и снимки",
+  "Loading repository…": "Загрузка репозитория…",
 });

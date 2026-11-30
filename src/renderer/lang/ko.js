@@ -868,4 +868,5 @@ kgLang("ko", "한국어", {
   "No stashes": "스태시 없음",
   "There are no local changes to save.": "저장할 로컬 변경 사항이 없습니다.",
   "Recent stashes and snapshots": "최근 스태시와 스냅샷",
+  "Loading repository…": "저장소 불러오는 중…",
 });

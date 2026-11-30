@@ -734,3 +734,13 @@ body { display: flex; flex-direction: column; }
 .sb-filter .ss-box input { padding: 4px 0; }
 
 .tb-caretbtn { min-width: 0; width: 18px; padding: 3px 0; height: 30px; font-size: 10px; color: var(--dim); align-self: center; }
+
+/* ---------- repository loading feedback ---------- */
+.loadbar { position: relative; height: 2px; overflow: hidden; background: var(--border); flex-shrink: 0; }
+.loadbar::after { content: ""; position: absolute; top: 0; bottom: 0; width: 30%; background: var(--accent); animation: loadbar-slide 1.1s ease-in-out infinite; }
+@keyframes loadbar-slide { 0% { left: -30%; } 100% { left: 100%; } }
+.repo-loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 36px 16px; color: var(--dim); }
+.repo-loading.small { justify-content: flex-start; padding: 14px 16px; }
+.repo-loading small { opacity: .8; }
+.spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -306,3 +306,4 @@ Stores the current changes to tracked files as a stash and leaves them in the wo
 No stashes	Nenhum stash	Ningún stash	Aucun stash	Keine Stashes	Нет stash	没有储藏	スタッシュなし	스태시 없음
 There are no local changes to save.	Não há alterações locais para salvar.	No hay cambios locales que guardar.	Aucune modification locale à enregistrer.	Es gibt keine lokalen Änderungen zu speichern.	Нет локальных изменений для сохранения.	没有可保存的本地更改。	保存するローカルの変更がありません。	저장할 로컬 변경 사항이 없습니다.
 Recent stashes and snapshots	Stashes recentes e snapshots	Stashes recientes e instantáneas	Stashes récents et instantanés	Letzte Stashes und Snapshots	Последние stash и снимки	最近的储藏和快照	最近のスタッシュとスナップショット	최근 스태시와 스냅샷
+Loading repository…	Carregando repositório…	Cargando repositorio…	Chargement du dépôt…	Repository wird geladen…	Загрузка репозитория…	正在加载仓库…	リポジトリを読み込み中…	저장소 불러오는 중…
