@@ -837,18 +837,18 @@ function parseDiff(text) {
 
 function hunkButtons(mode) {
   const btn = (i, op, label) => `<button data-hunk="${i}" data-op="${op}">${label}</button>`;
-  if (mode === 'staged') return (i) => btn(i, 'unstage-lines', 'Unstage lines') + btn(i, 'unstage', 'Unstage hunk');
-  if (mode === 'unstaged') return (i) => btn(i, 'stage-lines', 'Stage lines') + btn(i, 'discard-lines', 'Discard lines') + btn(i, 'stage', 'Stage hunk') + btn(i, 'discard', 'Discard hunk');
-  return () => '';
+  return () => ''; // hunk actions appear on hover instead (see showHot)
 }
 
-const lineBox = (mode, hi, k) => (mode ? `<input type="checkbox" class="lc" data-h="${hi}" data-l="${k}">` : '<span class="lc"></span>');
+// Changed lines carry their hunk/line index so a text selection can be mapped back to patch lines.
+const lineData = (cls, mode, hi, k) => (cls && mode ? ` data-h="${hi}" data-l="${k}"` : '');
 
 // Renders hunks as unified or side-by-side; when mode is set, hunks/lines can be staged individually.
 function renderHunks(text, mode) {
+  hideHot();
   const d = parseDiff(text);
   if (!d) return null;
-  state.hunks = mode ? { header: d.header.join('\n') + '\n', hunks: d.hunks.map((h) => h.join('\n') + '\n'), lines: d.hunks } : null;
+  state.hunks = mode ? { mode, header: d.header.join('\n') + '\n', hunks: d.hunks.map((h) => h.join('\n') + '\n'), lines: d.hunks } : null;
   const acts = hunkButtons(mode);
   const hl = d.hunks.map((h) => highlightHunk(h, diffLang));
   const wd = d.hunks.map(hunkWordRanges);
@@ -859,11 +859,14 @@ function renderHunks(text, mode) {
     const cls = l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '';
     const a = l[0] === '\\' || l[0] === '+' ? '' : no.o++;
     const b = l[0] === '\\' || l[0] === '-' ? '' : no.n++;
-    return `<div class="${cls}"><span class="gn">${a}</span><span class="gn">${b}</span>${lineBox(cls && mode, hi, k + 1)}<span class="pm">${l[0] === ' ' ? ' ' : esc(l[0])}</span>${codeOf(hi, k + 1, l.slice(1))}</div>`;
+    return `<div class="${cls}"${lineData(cls, mode, hi, k + 1)}><span class="gn">${a}</span><span class="gn">${b}</span><span class="cd">${codeOf(hi, k + 1, l.slice(1))}</span></div>`;
   };
   const hunkNo = (h) => { const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(h[0]); return { o: m ? +m[1] : 1, n: m ? +m[2] : 1 }; };
   const body =
-    d.hunks.map((h, i) => `<div class="hunkbar">${bar(h, i)}</div>${h.slice(1).map(line(i, hunkNo(h))).join('')}`).join('');
+    d.hunks.map((h, i) => {
+      const lines = h.slice(1).map(line(i, hunkNo(h))).join('');
+      return `<div class="hunkbar">${bar(h, i)}</div>${mode ? `<div class="hbody" data-hb="${i}">${lines}</div>` : lines}`;
+    }).join('');
   return `<pre class="diff">${body}</pre>`;
 }
 
@@ -871,15 +874,16 @@ function renderSplit(d, mode, bar, codeOf) {
   const cell = (side, hi, item) => {
     if (!item) return '<td class="ln"></td><td class="code empty"></td>';
     const cls = item.type === 'ctx' ? '' : side === 'old' ? 'del' : 'add';
-    return `<td class="ln">${item.no}</td><td class="code ${cls}">${lineBox(cls && mode, hi, item.k)}${codeOf(hi, item.k, item.text)}</td>`;
+    return `<td class="ln">${item.no}</td><td class="code ${cls}"${lineData(cls, mode, hi, item.k)}><span class="cd">${codeOf(hi, item.k, item.text)}</span></td>`;
   };
   let rows = '';
+  const hb = (hi) => (mode ? ` data-hb="${hi}"` : '');
   d.hunks.forEach((h, hi) => {
     const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(h[0]);
     let o = m ? +m[1] : 1, n = m ? +m[2] : 1;
     let dels = [], adds = [];
     const flush = () => {
-      for (let i = 0; i < Math.max(dels.length, adds.length); i++) rows += `<tr>${cell('old', hi, dels[i])}${cell('new', hi, adds[i])}</tr>`;
+      for (let i = 0; i < Math.max(dels.length, adds.length); i++) rows += `<tr${hb(hi)}>${cell('old', hi, dels[i])}${cell('new', hi, adds[i])}</tr>`;
       dels = []; adds = [];
     };
     rows += `<tr class="hunkbar"><td colspan="4"><div class="hb">${bar(h, hi)}</div></td></tr>`;
@@ -888,7 +892,7 @@ function renderSplit(d, mode, bar, codeOf) {
       if (c === '-') dels.push({ type: 'del', no: o++, text, k });
       else if (c === '+') adds.push({ type: 'add', no: n++, text, k });
       else if (c === '\\') continue;
-      else { flush(); rows += `<tr>${cell('old', hi, { type: 'ctx', no: o++, text, k })}${cell('new', hi, { type: 'ctx', no: n++, text, k })}</tr>`; }
+      else { flush(); rows += `<tr${hb(hi)}>${cell('old', hi, { type: 'ctx', no: o++, text, k })}${cell('new', hi, { type: 'ctx', no: n++, text, k })}</tr>`; }
     }
     flush();
   });
@@ -1415,18 +1419,132 @@ $('#detail-right').onclick = async (e) => {
   const b = e.target.closest('[data-hunk]');
   if (!b || !state.hunks) return;
   const hi = +b.dataset.hunk;
-  const [op, lineMode] = b.dataset.op.split('-');
-  const what = lineMode ? 'lines' : 'hunk';
-  let patch = state.hunks.header + state.hunks.hunks[hi];
-  if (lineMode) {
-    const picked = new Set([...document.querySelectorAll(`#detail-right input[data-h="${hi}"]:checked`)].map((c) => +c.dataset.l));
-    if (!picked.size) return setStatus('Tick the lines to ' + op + ' first', true);
-    patch = state.hunks.header + partialHunk(state.hunks.lines[hi], picked, op === 'stage');
-  }
+  applyPatch(b.dataset.op, state.hunks.header + state.hunks.hunks[hi], 'hunk');
+};
+
+async function applyPatch(op, patch, what) {
+  hideSelBar();
+  hideHot();
   if (op === 'discard' && !(await confirm2('Discard ' + what, `Discard the selected ${what} from the working copy? This cannot be undone.`, true))) return;
   const flags = { stage: ['--cached'], unstage: ['--cached', '-R'], discard: ['-R'] }[op];
   run(op[0].toUpperCase() + op.slice(1) + ' ' + what, () => git(['apply', ...flags, '--recount', '--whitespace=nowarn', '-'], patch));
-};
+}
+
+/* Selecting text over changed lines shows a floating Stage / Discard (or Unstage) bar. */
+let selBar = null;
+let selPicked = null;
+function hideSelBar() { if (selBar) selBar.style.display = 'none'; selPicked = null; }
+
+// Changed lines (hunk -> Set of line indexes) that the current text selection overlaps.
+function selectedLines() {
+  const sel = window.getSelection();
+  if (!state.hunks || !sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const range = sel.getRangeAt(0);
+  const root = $('#detail-right');
+  if (!root.contains(range.commonAncestorContainer)) return null;
+  const picked = new Map();
+  for (const el of root.querySelectorAll('[data-l]')) {
+    const cd = el.querySelector('.cd');
+    if (!cd) continue;
+    const r = document.createRange();
+    r.selectNodeContents(cd);
+    // Strict overlap, so a selection ending exactly where a line starts does not pick that line.
+    if (range.compareBoundaryPoints(Range.END_TO_START, r) < 0 && range.compareBoundaryPoints(Range.START_TO_END, r) > 0) {
+      const h = +el.dataset.h;
+      if (!picked.has(h)) picked.set(h, new Set());
+      picked.get(h).add(+el.dataset.l);
+    }
+  }
+  return picked.size ? picked : null;
+}
+
+function updateSelBar() {
+  const picked = selectedLines();
+  if (!picked) return hideSelBar();
+  hideHot();
+  if (!selBar) {
+    selBar = document.createElement('div');
+    selBar.className = 'selbar';
+    selBar.onmousedown = (e) => e.preventDefault(); // keep the text selection while clicking
+    selBar.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b || !selPicked) return;
+      const op = b.dataset.op;
+      const patch = state.hunks.header + [...selPicked].sort((a, c) => a[0] - c[0]).map(([h, set]) => partialHunk(state.hunks.lines[h], set, op === 'stage')).join('');
+      window.getSelection().removeAllRanges();
+      applyPatch(op, patch, 'lines');
+    };
+    document.body.appendChild(selBar);
+  }
+  selPicked = picked;
+  const ops = state.hunks.mode === 'staged' ? [['unstage', 'Unstage']] : [['stage', 'Stage'], ['discard', 'Discard']];
+  selBar.innerHTML = ops.map(([op, label]) => `<button data-op="${op}">${window.t(label)}</button>`).join('');
+  selBar.style.display = 'flex';
+  const rects = window.getSelection().getRangeAt(0).getClientRects();
+  const last = rects[rects.length - 1];
+  const w = selBar.offsetWidth, h = selBar.offsetHeight;
+  selBar.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, last.right + 8)) + 'px';
+  selBar.style.top = Math.max(4, Math.min(window.innerHeight - h - 4, last.top - 2)) + 'px';
+}
+
+/* Hovering a hunk outlines it and shows Stage / Discard (unstaged) or Unstage (staged) beside it. */
+let hotBar = null;
+let hotHi = null;
+const hotEls = (hi) => [...$('#detail-right').querySelectorAll(`[data-hb="${hi}"]`)];
+
+function hideHot() {
+  for (const e of document.querySelectorAll('#detail-right .hot')) e.classList.remove('hot');
+  if (hotBar) hotBar.style.display = 'none';
+  hotHi = null;
+}
+
+function placeHot() {
+  const els = hotEls(hotHi);
+  if (!els.length) return hideHot();
+  const a = els[0].getBoundingClientRect(), z = els[els.length - 1].getBoundingClientRect();
+  const c = $('#detail-right').getBoundingClientRect();
+  const top = Math.max(a.top, c.top + 30), bottom = Math.min(z.bottom, c.bottom);
+  if (bottom <= top) { hotBar.style.display = 'none'; return; }
+  hotBar.style.display = 'flex';
+  const w = hotBar.offsetWidth, h = hotBar.offsetHeight;
+  hotBar.style.left = Math.max(c.left, Math.min(a.right, c.right) - w - 16) + 'px';
+  hotBar.style.top = Math.max(top, (top + bottom) / 2 - h / 2) + 'px';
+}
+
+function showHot(hi) {
+  if (hotHi === hi) return;
+  hideHot();
+  if (!state.hunks || !state.hunks.mode) return;
+  hotHi = hi;
+  for (const e of hotEls(hi)) e.classList.add('hot');
+  if (!hotBar) {
+    hotBar = document.createElement('div');
+    hotBar.className = 'selbar';
+    hotBar.onmousedown = (e) => e.preventDefault();
+    hotBar.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b || hotHi === null || !state.hunks) return;
+      applyPatch(b.dataset.op, state.hunks.header + state.hunks.hunks[hotHi], 'hunk');
+    };
+    document.body.appendChild(hotBar);
+  }
+  const ops = state.hunks.mode === 'staged' ? [['unstage', 'Unstage']] : [['stage', 'Stage'], ['discard', 'Discard']];
+  hotBar.innerHTML = ops.map(([op, label]) => `<button data-op="${op}">${window.t(label)}</button>`).join('');
+  placeHot();
+}
+
+document.addEventListener('mouseover', (e) => {
+  if (hotBar && hotBar.contains(e.target)) return;
+  const el = e.target.closest && e.target.closest('#detail-right [data-hb]');
+  if (el && !(selBar && selBar.style.display === 'flex')) showHot(+el.dataset.hb);
+  else if (hotHi !== null) hideHot();
+});
+$('#detail-right').addEventListener('scroll', () => { if (hotHi !== null) placeHot(); }, true);
+
+$('#detail-right').addEventListener('mouseup', () => setTimeout(updateSelBar, 0));
+$('#detail-right').addEventListener('keyup', (e) => { if (e.shiftKey || e.key === 'a') updateSelBar(); });
+document.addEventListener('mousedown', (e) => { if (selBar && !selBar.contains(e.target)) hideSelBar(); });
+$('#detail-right').addEventListener('scroll', hideSelBar, true);
 
 // Rebuilds a hunk so only the picked +/- lines are kept as changes. Forward patches (stage)
 // turn unpicked '-' into context and drop unpicked '+'; reverse patches (unstage/discard) do the opposite.
