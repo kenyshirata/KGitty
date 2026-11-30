@@ -744,3 +744,5 @@ body { display: flex; flex-direction: column; }
 .repo-loading small { opacity: .8; }
 .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; flex-shrink: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+#ctx > div .ctx-keys { float: right; margin-left: 28px; color: var(--dim); font-size: 12px; }

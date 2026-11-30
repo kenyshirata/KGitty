@@ -14,6 +14,21 @@ async function interactiveRebase(commit, includeSelf) {
   const anc = await window.api.git(state.repo, ['merge-base', '--is-ancestor', commit.hash, 'HEAD']);
   if (anc.code !== 0) return notice('Rebase', 'This commit is not an ancestor of the current HEAD.');
   const base = includeSelf ? commit.parents[0] || null : commit.hash;
+  return runInteractiveRebase(base);
+}
+
+// `git rebase -i <target>`: the commits of the current branch that are not in `target`, replayed on top of it.
+async function interactiveRebaseOnto(target) {
+  if (state.busy) return;
+  if (!state.head) return notice('Rebase', 'Check out a branch first (HEAD is detached).');
+  if (state.status.some((f) => f.conflict) || state.op) return notice('Rebase', 'Finish the operation in progress first.');
+  if (target === state.head) return notice('Rebase', 'A branch cannot be rebased onto itself.');
+  const r = await window.api.git(state.repo, ['rev-parse', '--verify', target + '^{commit}']);
+  if (r.code !== 0) return notice('Rebase', 'Could not find that branch.');
+  return runInteractiveRebase(r.stdout.trim());
+}
+
+async function runInteractiveRebase(base) {
   const range = base ? `${base}..HEAD` : 'HEAD';
   const log = await window.api.git(state.repo, ['log', '--reverse', '--no-merges', '--pretty=format:%H%x1f%B%x1e', range]);
   const items = log.stdout.split('\x1e').map((s) => s.replace(/^\n+/, '')).filter(Boolean).map((rec) => {

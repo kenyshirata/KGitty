@@ -160,7 +160,7 @@ const confirm2 = (title, msg, danger = false) =>
 
 function ctxMenu(x, y, items) {
   const el = $('#ctx');
-  el.innerHTML = items.map((it, i) => (it === '-' ? '<hr>' : `<div data-i="${i}">${esc(it.label)}</div>`)).join('');
+  el.innerHTML = items.map((it, i) => (it === '-' ? '<hr>' : `<div data-i="${i}">${esc(it.label)}${it.keys ? `<span class="ctx-keys">${esc(it.keys)}</span>` : ''}</div>`)).join('');
   el.classList.remove('hidden');
   el.style.left = Math.min(x, innerWidth - 220) + 'px';
   el.style.top = Math.min(y, innerHeight - el.offsetHeight - 8) + 'px';
@@ -565,6 +565,15 @@ async function deletePickedBranches() {
 let sbFocused = false;
 document.addEventListener('mousedown', (e) => { sbFocused = !!e.target.closest('#sidebar'); }, true);
 const deleteKeyBranches = () => { if (sbFocused && sbPicked.size) deletePickedBranches(); };
+// F2 renames and Ctrl+C copies the name of the one branch picked in the sidebar.
+document.addEventListener('keydown', (e) => {
+  if (!sbFocused || !sbPicked.size || sbPicked.size > 1 || e.altKey || e.shiftKey || overlayOpen() || typingTarget(e.target)) return;
+  const [kind, ...rest] = [...sbPicked][0].split(':');
+  if (kind !== 'branch') return;
+  const name = rest.join(':');
+  if (e.key === 'F2' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); renameBranch(name); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !String(window.getSelection())) { e.preventDefault(); navigator.clipboard.writeText(name); setStatus(window.t('Copied {0}').replace('{0}', name)); }
+});
 
 // Dragging a branch, remote branch or tag onto a local branch offers merge / rebase; dragging a local branch onto
 // a remote offers to push it there.
@@ -1009,8 +1018,8 @@ async function forcePush(confirmed = false) {
   });
 }
 
-async function newBranch(from) {
-  const typed = await prompt2('New branch', 'Branch name' + (from ? ` (from ${from.slice(0, 7)})` : ''));
+async function newBranch(from, fromLabel) {
+  const typed = await prompt2('New branch', 'Branch name' + (from ? ` (from ${fromLabel || from.slice(0, 7)})` : ''));
   const name = typed && branchNameFrom(typed);
   if (name) run('Create branch', async () => { await git(['checkout', '-b', name, ...(from ? [from] : [])]); if (from) await afterCheckout(); });
 }
@@ -1023,6 +1032,52 @@ const checkoutRemote = (name) => run('Checkout ' + name, async () => {
   await afterCheckout();
 });
 
+// The remote a branch is published to: the one of its upstream, else the only / first remote, else origin.
+function branchRemote(b) {
+  if (b && b.upstream && b.upstream.includes('/')) return b.upstream.split('/')[0];
+  const names = [...new Set(state.remotes.map((r) => r.name.split('/')[0]))];
+  return names.includes('origin') ? 'origin' : names[0] || 'origin';
+}
+
+// Where a pull request for `branch` is opened on the hosting site of `web` (null for hosts that are not known).
+function pullRequestUrl(web, branch) {
+  const b = branch.split('/').map(encodeURIComponent).join('/');
+  const host = new URL(web).hostname;
+  if (/github\.com$/.test(host)) return `${web}/pull/new/${b}`;
+  if (/gitlab\./.test(host)) return `${web}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${encodeURIComponent(branch)}`;
+  if (/dev\.azure\.com$|visualstudio\.com$/.test(host) && web.includes('/_git/')) return `${web}/pullrequestcreate?sourceRef=${encodeURIComponent(branch)}`;
+  if (/bitbucket\.org$/.test(host)) return `${web}/pull-requests/new?source=${encodeURIComponent(branch)}`;
+  return null;
+}
+
+async function pushBranch(b, thenPullRequest) {
+  const remote = branchRemote(b);
+  await run('Push', () => git(['push', ...(b.upstream ? [] : ['-u']), remote, b.name]));
+  if (!thenPullRequest) return;
+  const u = await window.api.git(state.repo, ['remote', 'get-url', remote]);
+  const web = u.code === 0 ? mgrWebUrl(u.stdout.trim()) : null;
+  const url = web && /^https:\/\//.test(web) ? pullRequestUrl(web, b.name) : null;
+  if (url) window.open(url, '_blank');
+  else notice('Pull request', window.t('Could not work out the pull request address for {0}.').replace('{0}', remote));
+}
+
+async function renameBranch(name) {
+  const t = await prompt2('Rename branch', 'New name', name);
+  const n = t && branchNameFrom(t);
+  if (n && n !== name) run('Rename', () => git(['branch', '-m', name, n]));
+}
+
+async function changeTracking(b) {
+  const v = await modal({ title: 'Change tracking reference', body: '<p class="hint">The remote branch this branch pulls from and pushes to, for example origin/main. Leave empty to stop tracking.</p>',
+    fields: [{ label: 'Remote branch', value: b.upstream || '' }], buttons: [{ label: 'Cancel', value: false }, { label: 'OK', value: true, primary: true }] });
+  if (!v) return;
+  const ref = (v[0] || '').trim();
+  run('Change tracking reference', () => git(ref ? ['branch', `--set-upstream-to=${ref}`, b.name] : ['branch', '--unset-upstream', b.name]));
+}
+
+const deleteBranch = async (name) => { if (await confirm2('Delete branch', `Delete branch ${name}?`, true)) run('Delete branch', () => git(['branch', '-D', name])); };
+const newTagAt = async (hash) => { const n = await prompt2('New tag', 'Tag name'); if (n) run('Tag', () => git(['tag', n, hash])); };
+
 function branchMenu(e, el) {
   e.preventDefault();
   const { kind, name } = el.dataset;
@@ -1032,15 +1087,28 @@ function branchMenu(e, el) {
   if (kind === 'flow') return flowMenu(e, name);
   if (kind === 'branch') {
     const cur = name === state.head;
+    const b = state.branches.find((x) => x.name === name);
+    const remote = branchRemote(b);
     ctxMenu(e.clientX, e.clientY, [
-      !cur && { label: 'Checkout', action: () => checkout(name) },
-      !cur && { label: `Merge into ${state.head}`, action: () => run('Merge', () => gitAllowConflict(['merge', name])) },
-      { label: `Rebase ${state.head} onto ${name}`, action: () => rebaseOnto(name) },
-      { label: 'Rename…', action: async () => { const t = await prompt2('Rename branch', 'New name', name); const n = t && branchNameFrom(t); if (n && n !== name) run('Rename', () => git(['branch', '-m', name, n])); } },
-      cur && { label: 'Force push (with lease)', action: () => forcePush() },
-      { label: 'Create worktree…', action: () => addWorktreeDialog(name) },
+      !cur && { label: 'Checkout…', action: () => checkout(name) },
       !cur && '-',
-      !cur && { label: 'Delete', action: async () => { if (await confirm2('Delete branch', `Delete branch ${name}?`, true)) run('Delete branch', () => git(['branch', '-D', name])); } },
+      { label: `Push to '${remote}'…`, action: () => pushBranch(b, false) },
+      { label: `Push and Create Pull Request on '${remote}'`, action: () => pushBranch(b, true) },
+      cur && { label: 'Force push (with lease)', action: () => forcePush() },
+      !cur && '-',
+      !cur && state.head && { label: `Merge into '${state.head}'…`, action: () => run('Merge', () => gitAllowConflict(['merge', name])) },
+      !cur && state.head && { label: `Rebase '${state.head}' on '${name}'…`, action: () => rebaseOnto(name) },
+      !cur && state.head && { label: `Interactively Rebase '${state.head}' on '${name}'…`, action: () => interactiveRebaseOnto(name) },
+      '-',
+      { label: 'New Branch…', action: () => newBranch(b.hash, name) },
+      { label: 'New Tag…', action: () => newTagAt(b.hash) },
+      { label: 'Create worktree…', action: () => addWorktreeDialog(name) },
+      '-',
+      { label: 'Change Tracking Reference…', action: () => changeTracking(b) },
+      { label: 'Rename…', keys: 'F2', action: () => renameBranch(name) },
+      !cur && { label: 'Delete…', keys: 'Del', action: () => deleteBranch(name) },
+      '-',
+      { label: 'Copy Branch Name', keys: 'Ctrl+C', action: () => navigator.clipboard.writeText(name) },
     ].filter(Boolean));
   } else if (kind === 'remote') {
     ctxMenu(e.clientX, e.clientY, [
