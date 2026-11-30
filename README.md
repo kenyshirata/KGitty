@@ -123,7 +123,7 @@ Set `KGITTY_UPDATE_URL` to a folder that serves `latest.yml` to test updates aga
 | `F1` | List all shortcuts |
 | `Ctrl+O` / `Ctrl+Shift+O` | Open / clone a repository |
 | `Ctrl+Shift+M` | Repository manager |
-| `Ctrl+1` / `Ctrl+2` | All Commits / Local Changes |
+| `Ctrl+1` / `Ctrl+2` | Local Changes / All Commits |
 | `Alt+1`…`Alt+9`, `Ctrl+Tab` | Switch tab |
 | `Ctrl+Shift+F` / `L` / `P` | Fetch / Pull / Push |
 | `Ctrl+B` | New branch |

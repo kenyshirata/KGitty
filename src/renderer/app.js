@@ -855,12 +855,15 @@ function renderHunks(text, mode) {
   const codeOf = (hi, k, text) => markRanges(hl[hi][k] ?? esc(text), wd[hi][k]) || ' ';
   const bar = (h, i) => `<span>${esc(h[0])}</span><span class="hacts">${acts(i)}</span>`;
   if (diffView === 'split') return renderSplit(d, mode, bar, codeOf);
-  const line = (hi) => (l, k) => {
+  const line = (hi, no) => (l, k) => {
     const cls = l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '';
-    return `<div class="${cls}">${lineBox(cls && mode, hi, k + 1)}<span class="pm">${l[0] === ' ' ? ' ' : esc(l[0])}</span>${codeOf(hi, k + 1, l.slice(1))}</div>`;
+    const a = l[0] === '\\' || l[0] === '+' ? '' : no.o++;
+    const b = l[0] === '\\' || l[0] === '-' ? '' : no.n++;
+    return `<div class="${cls}"><span class="gn">${a}</span><span class="gn">${b}</span>${lineBox(cls && mode, hi, k + 1)}<span class="pm">${l[0] === ' ' ? ' ' : esc(l[0])}</span>${codeOf(hi, k + 1, l.slice(1))}</div>`;
   };
-  const body = d.header.map((l) => `<div class="meta">${esc(l)}</div>`).join('') +
-    d.hunks.map((h, i) => `<div class="hunkbar">${bar(h, i)}</div>${h.slice(1).map(line(i)).join('')}`).join('');
+  const hunkNo = (h) => { const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(h[0]); return { o: m ? +m[1] : 1, n: m ? +m[2] : 1 }; };
+  const body =
+    d.hunks.map((h, i) => `<div class="hunkbar">${bar(h, i)}</div>${h.slice(1).map(line(i, hunkNo(h))).join('')}`).join('');
   return `<pre class="diff">${body}</pre>`;
 }
 
