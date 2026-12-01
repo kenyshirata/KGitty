@@ -894,4 +894,9 @@ kgLang("de", "Deutsch", {
   "There is no branch to push yet.": "Es gibt noch keinen Branch zum Pushen.",
   "This repository has no remote. Add one first.": "Dieses Repository hat kein Remote. Fügen Sie zuerst eines hinzu.",
   "new": "neu",
+  "Pull remote branches and merge them into your local branch": "Remote-Branches holen und in Ihren lokalen Branch mergen",
+  "Into:": "In:",
+  "Rebase instead of merge": "Rebase statt Merge",
+  "Stash and reapply local changes": "Lokale Änderungen stashen und wieder anwenden",
+  "This repository has no remote branches to pull from. Fetch first.": "Dieses Repository hat keine Remote-Branches zum Pullen. Führen Sie zuerst einen Fetch aus.",
 });

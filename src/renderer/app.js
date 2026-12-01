@@ -1074,7 +1074,46 @@ async function fetchDialog() {
   lastFetch.set(repo, Date.now());
   return run('Fetch ' + remote, () => git(['fetch', remote, '--prune', ...(gitOpts().fetchTags ? ['--tags'] : [])]));
 }
-const pull = () => run('Pull', () => gitAllowConflict(['pull']));
+// The Pull dialog: which remote branch is merged (or rebased) into the current branch.
+async function pull() {
+  if (state.busy || !state.repo) return;
+  if (!state.head) return notice('Pull', 'Check out a branch first (HEAD is detached).');
+  const remotes = [...new Set(state.remotes.map((r) => r.name.split('/')[0]))];
+  if (!remotes.length) return notice('Pull', 'This repository has no remote branches to pull from. Fetch first.');
+  const cur = state.branches.find((b) => b.current);
+  const branchesOf = (r) => state.remotes.filter((x) => x.name.startsWith(r + '/')).map((x) => ({ value: x.name, label: x.name }));
+  const startRemote = remotes.includes(branchRemote(cur)) ? branchRemote(cur) : remotes[0];
+  const startBranch = (r) => {
+    const list = branchesOf(r);
+    const want = cur && cur.upstream && cur.upstream.startsWith(r + '/') ? cur.upstream : r + '/' + state.head;
+    return (list.find((o) => o.value === want) || list[0] || { value: '' }).value;
+  };
+  const cfg = await window.api.git(state.repo, ['config', '--get', 'pull.rebase']);
+  const rebaseDefault = cfg.code === 0 && /^(true|merges|interactive)$/.test(cfg.stdout.trim());
+  const res = await modal({
+    title: 'Pull',
+    body: `<p class="hint">${esc(window.t('Pull remote branches and merge them into your local branch'))}</p>
+      <div class="field"><label>${esc(window.t('Remote:'))}</label><div id="pl-remote"></div></div>
+      <div class="field"><label>${esc(window.t('Branch:'))}</label><div id="pl-branch"></div></div>
+      <div class="field"><label>${esc(window.t('Into:'))}</label><div class="pl-into"><span class="ss-ico">${BRANCH_SVG}</span><span data-no-i18n>${esc(state.head)}</span></div></div>
+      <label class="cl-opt"><input type="checkbox" id="pl-rebase" ${rebaseDefault ? 'checked' : ''}> ${esc(window.t('Rebase instead of merge'))}</label>
+      <label class="cl-opt"><input type="checkbox" id="pl-stash"> ${esc(window.t('Stash and reapply local changes'))}</label>`,
+    buttons: [{ label: 'Pull', value: true, primary: true }, { label: 'Cancel', value: false }],
+    onOpen: (ov) => {
+      const br = ov.querySelector('#pl-branch');
+      searchSelect(br, { options: branchesOf(startRemote), value: startBranch(startRemote) });
+      searchSelect(ov.querySelector('#pl-remote'), {
+        options: remotes.map((r) => ({ value: r, label: r })), value: startRemote, icon: REMOTE_SVG, placeholder: 'Remote',
+        onChange: (r) => br.ss.setOptions(branchesOf(r), startBranch(r)),
+      });
+    },
+    collect: (ov) => ({ pull: { remote: ov.querySelector('#pl-remote').ss.value(), ref: ov.querySelector('#pl-branch').ss.value(), rebase: ov.querySelector('#pl-rebase').checked, stash: ov.querySelector('#pl-stash').checked } }),
+  });
+  if (!res || !res.pull || !res.pull.ref) return;
+  const o = res.pull;
+  const branch = o.ref.slice(o.remote.length + 1);
+  return run('Pull', () => gitAllowConflict(['pull', o.rebase ? '--rebase' : '--no-rebase', ...(o.stash ? ['--autostash'] : []), o.remote, branch]));
+}
 const NO_UPSTREAM = /no upstream|--set-upstream/;
 const PUSH_REJECTED = /rejected|non-fast-forward|fetch first|stale info/i;
 
@@ -1097,18 +1136,18 @@ async function quickPush() {
 }
 
 // A drop-down with a search box (for long branch lists). host.ss exposes value() and setOptions(options, value).
-function searchSelect(host, { options, value, onChange }) {
+function searchSelect(host, { options, value, onChange, icon = BRANCH_SVG, placeholder = 'Branch' }) {
   let opts = options, cur = value, active = 0, shown = [];
   host.classList.add('ss');
-  host.innerHTML = `<button type="button" class="ss-btn"><span class="ss-ico">${BRANCH_SVG}</span><span class="ss-txt"></span><span class="ss-car">▾</span></button>
-    <div class="ss-pop hidden"><input type="text" class="ss-q" placeholder="${esc(window.t('Branch'))}" spellcheck="false"><div class="ss-list"></div></div>`;
+  host.innerHTML = `<button type="button" class="ss-btn"><span class="ss-ico">${icon}</span><span class="ss-txt"></span><span class="ss-car">▾</span></button>
+    <div class="ss-pop hidden"><input type="text" class="ss-q" placeholder="${esc(window.t(placeholder))}" spellcheck="false"><div class="ss-list"></div></div>`;
   const btn = host.querySelector('.ss-btn'), pop = host.querySelector('.ss-pop'), q = host.querySelector('.ss-q'), list = host.querySelector('.ss-list');
   const label = () => { const o = opts.find((x) => x.value === cur); host.querySelector('.ss-txt').textContent = o ? o.label : ''; };
   const draw = () => {
     const f = q.value.trim().toLowerCase();
     shown = opts.filter((o) => !f || o.label.toLowerCase().includes(f));
     active = Math.max(0, Math.min(active, shown.length - 1));
-    list.innerHTML = shown.map((o, i) => `<div class="ss-it ${i === active ? 'on' : ''} ${o.value === cur ? 'sel' : ''}" data-i="${i}"><span class="ss-ico">${BRANCH_SVG}</span><span>${esc(o.label)}</span></div>`).join('') || `<div class="ss-none">${esc(window.t('No matches'))}</div>`;
+    list.innerHTML = shown.map((o, i) => `<div class="ss-it ${i === active ? 'on' : ''} ${o.value === cur ? 'sel' : ''}" data-i="${i}"><span class="ss-ico">${icon}</span><span>${esc(o.label)}</span></div>`).join('') || `<div class="ss-none">${esc(window.t('No matches'))}</div>`;
     const on = list.querySelector('.on');
     if (on) on.scrollIntoView({ block: 'nearest' });
   };

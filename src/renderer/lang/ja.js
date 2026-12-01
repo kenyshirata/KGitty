@@ -894,4 +894,9 @@ kgLang("ja", "日本語", {
   "There is no branch to push yet.": "プッシュするブランチがまだありません。",
   "This repository has no remote. Add one first.": "このリポジトリにはリモートがありません。先に追加してください。",
   "new": "新規",
+  "Pull remote branches and merge them into your local branch": "リモートブランチを取得してローカルブランチにマージします",
+  "Into:": "マージ先:",
+  "Rebase instead of merge": "マージではなくリベース",
+  "Stash and reapply local changes": "ローカルの変更をスタッシュして再適用",
+  "This repository has no remote branches to pull from. Fetch first.": "このリポジトリにはプル元のリモートブランチがありません。先にフェッチしてください。",
 });

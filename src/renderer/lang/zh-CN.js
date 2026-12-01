@@ -894,4 +894,9 @@ kgLang("zh-CN", "简体中文", {
   "There is no branch to push yet.": "还没有可推送的分支。",
   "This repository has no remote. Add one first.": "此仓库没有远程仓库，请先添加。",
   "new": "新",
+  "Pull remote branches and merge them into your local branch": "拉取远程分支并合并到本地分支",
+  "Into:": "合并到：",
+  "Rebase instead of merge": "使用变基代替合并",
+  "Stash and reapply local changes": "暂存并重新应用本地更改",
+  "This repository has no remote branches to pull from. Fetch first.": "此仓库没有可拉取的远程分支，请先执行抓取。",
 });

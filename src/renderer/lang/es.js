@@ -894,4 +894,9 @@ kgLang("es", "Español", {
   "There is no branch to push yet.": "Aún no hay ninguna rama para enviar.",
   "This repository has no remote. Add one first.": "Este repositorio no tiene remoto. Añade uno primero.",
   "new": "nueva",
+  "Pull remote branches and merge them into your local branch": "Trae ramas remotas y las fusiona en tu rama local",
+  "Into:": "En:",
+  "Rebase instead of merge": "Hacer rebase en lugar de merge",
+  "Stash and reapply local changes": "Hacer stash y reaplicar los cambios locales",
+  "This repository has no remote branches to pull from. Fetch first.": "Este repositorio no tiene ramas remotas de las que traer. Haz un fetch primero.",
 });

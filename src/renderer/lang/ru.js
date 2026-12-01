@@ -894,4 +894,9 @@ kgLang("ru", "Русский", {
   "There is no branch to push yet.": "Пока нет ветки для отправки.",
   "This repository has no remote. Add one first.": "У репозитория нет удалённого репозитория. Сначала добавьте его.",
   "new": "новая",
+  "Pull remote branches and merge them into your local branch": "Получить удалённые ветки и слить их в локальную ветку",
+  "Into:": "В:",
+  "Rebase instead of merge": "Rebase вместо слияния",
+  "Stash and reapply local changes": "Спрятать и снова применить локальные изменения",
+  "This repository has no remote branches to pull from. Fetch first.": "В репозитории нет удалённых веток для получения. Сначала выполните fetch.",
 });

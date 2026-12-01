@@ -781,3 +781,5 @@ body.busy #do-commit::before { content: ""; display: inline-block; width: 11px; 
 .ss-it.on { background: var(--accent-bg); }
 .ss-it.sel { box-shadow: inset 3px 0 0 var(--accent); }
 .ss-none { padding: 6px 8px; color: var(--dim); }
+
+.pl-into { display: flex; align-items: center; gap: 8px; padding: 2px 0; }

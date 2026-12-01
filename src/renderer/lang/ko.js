@@ -894,4 +894,9 @@ kgLang("ko", "한국어", {
   "There is no branch to push yet.": "아직 푸시할 브랜치가 없습니다.",
   "This repository has no remote. Add one first.": "이 저장소에는 원격이 없습니다. 먼저 추가하세요.",
   "new": "새 브랜치",
+  "Pull remote branches and merge them into your local branch": "원격 브랜치를 가져와 로컬 브랜치에 병합합니다",
+  "Into:": "대상 브랜치:",
+  "Rebase instead of merge": "병합 대신 리베이스",
+  "Stash and reapply local changes": "로컬 변경 사항을 스태시하고 다시 적용",
+  "This repository has no remote branches to pull from. Fetch first.": "이 저장소에는 가져올 원격 브랜치가 없습니다. 먼저 페치하세요.",
 });
