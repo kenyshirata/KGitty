@@ -767,4 +767,3 @@ body.busy #do-commit::before { content: ""; display: inline-block; width: 11px; 
 .modal select { width: 100%; }
 
 .sb-item .ab.unpushed, .sb-item[data-kind=branch] .ab.unpushed { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; padding: 0 5px; border: 1px dashed var(--accent); border-radius: 8px; color: var(--accent); }
-.badge.unpushed { border-style: dashed; }
