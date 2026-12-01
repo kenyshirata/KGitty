@@ -767,3 +767,17 @@ body.busy #do-commit::before { content: ""; display: inline-block; width: 11px; 
 .modal select { width: 100%; }
 
 .sb-item .ab.unpushed, .sb-item[data-kind=branch] .ab.unpushed { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; padding: 0 5px; border: 1px dashed var(--accent); border-radius: 8px; color: var(--accent); }
+
+.ss { position: relative; }
+.ss-btn { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 5px 8px; }
+.ss-btn .ss-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-ico { display: inline-flex; width: 14px; flex-shrink: 0; color: var(--dim); }
+.ss-ico svg { width: 14px; height: 14px; }
+.ss-car { color: var(--dim); }
+.ss-pop { position: fixed; z-index: 60; background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 8px 28px var(--shadow); padding: 6px; }
+.ss-q { width: 100%; margin-bottom: 6px; }
+.ss-list { overflow: auto; }
+.ss-it { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.ss-it.on { background: var(--accent-bg); }
+.ss-it.sel { box-shadow: inset 3px 0 0 var(--accent); }
+.ss-none { padding: 6px 8px; color: var(--dim); }

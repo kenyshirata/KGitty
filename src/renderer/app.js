@@ -1088,6 +1088,64 @@ async function quickPush() {
   if (ok) forcePush(true);
 }
 
+// A drop-down with a search box (for long branch lists). host.ss exposes value() and setOptions(options, value).
+function searchSelect(host, { options, value, onChange }) {
+  let opts = options, cur = value, active = 0, shown = [];
+  host.classList.add('ss');
+  host.innerHTML = `<button type="button" class="ss-btn"><span class="ss-ico">${BRANCH_SVG}</span><span class="ss-txt"></span><span class="ss-car">▾</span></button>
+    <div class="ss-pop hidden"><input type="text" class="ss-q" placeholder="${esc(window.t('Branch'))}" spellcheck="false"><div class="ss-list"></div></div>`;
+  const btn = host.querySelector('.ss-btn'), pop = host.querySelector('.ss-pop'), q = host.querySelector('.ss-q'), list = host.querySelector('.ss-list');
+  const label = () => { const o = opts.find((x) => x.value === cur); host.querySelector('.ss-txt').textContent = o ? o.label : ''; };
+  const draw = () => {
+    const f = q.value.trim().toLowerCase();
+    shown = opts.filter((o) => !f || o.label.toLowerCase().includes(f));
+    active = Math.max(0, Math.min(active, shown.length - 1));
+    list.innerHTML = shown.map((o, i) => `<div class="ss-it ${i === active ? 'on' : ''} ${o.value === cur ? 'sel' : ''}" data-i="${i}"><span class="ss-ico">${BRANCH_SVG}</span><span>${esc(o.label)}</span></div>`).join('') || `<div class="ss-none">${esc(window.t('No matches'))}</div>`;
+    const on = list.querySelector('.on');
+    if (on) on.scrollIntoView({ block: 'nearest' });
+  };
+  const close = () => { pop.classList.add('hidden'); document.removeEventListener('mousedown', outside, true); };
+  const outside = (e) => { if (!host.contains(e.target)) close(); };
+  const choose = (i) => {
+    const o = shown[i];
+    close();
+    if (!o) return;
+    const changed = o.value !== cur;
+    cur = o.value;
+    label();
+    if (changed && onChange) onChange(cur);
+    btn.focus();
+  };
+  const open = () => {
+    q.value = '';
+    active = Math.max(0, opts.findIndex((o) => o.value === cur));
+    pop.classList.remove('hidden');
+    const r = btn.getBoundingClientRect();
+    pop.style.left = r.left + 'px';
+    pop.style.width = r.width + 'px';
+    const room = innerHeight - r.bottom - 12;
+    pop.style.top = (room > 180 ? r.bottom + 2 : Math.max(8, r.top - 2 - Math.min(300, r.top - 16))) + 'px';
+    list.style.maxHeight = Math.max(120, Math.min(300, room > 180 ? room - 44 : r.top - 60)) + 'px';
+    draw();
+    document.addEventListener('mousedown', outside, true);
+    q.focus();
+  };
+  btn.onclick = () => (pop.classList.contains('hidden') ? open() : close());
+  q.oninput = () => { active = 0; draw(); };
+  list.onmousedown = (e) => { const it = e.target.closest('.ss-it'); if (it) { e.preventDefault(); choose(+it.dataset.i); } };
+  q.onkeydown = (e) => {
+    if (e.key === 'ArrowDown') { active = Math.min(shown.length - 1, active + 1); draw(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { active = Math.max(0, active - 1); draw(); e.preventDefault(); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); choose(active); }
+    else if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); }
+  };
+  host.ss = {
+    value: () => cur,
+    setOptions: (o, v) => { opts = o; cur = v; label(); },
+  };
+  label();
+}
+
 // The Push dialog: which local branch goes to which remote branch, with tracking, tags and force options.
 async function push() {
   if (state.busy || !state.repo) return;
@@ -1112,30 +1170,30 @@ async function push() {
     return out;
   };
   const start = state.head || state.branches[0].name;
-  const fill = (ov, keepTracking) => {
-    const name = ov.querySelector('#pd-branch').value;
-    const list = optsFor(name);
-    const sel = ov.querySelector('#pd-to');
-    sel.innerHTML = list.map((o, i) => `<option value="${i}">${esc(o.label)}</option>`).join('');
-    sel._list = list;
-    if (!keepTracking) {
-      const b = state.branches.find((x) => x.name === name);
-      ov.querySelector('#pd-track').checked = !(b && b.upstream && list[0] && list[0].label === b.upstream);
-    }
+  let toList = [];
+  const fill = (ov) => {
+    const name = ov.querySelector('#pd-branch').ss.value();
+    toList = optsFor(name);
+    ov.querySelector('#pd-to').ss.setOptions(toList.map((o, i) => ({ value: String(i), label: o.label })), '0');
+    const b = state.branches.find((x) => x.name === name);
+    ov.querySelector('#pd-track').checked = !(b && b.upstream && toList[0] && toList[0].label === b.upstream);
   };
   const res = await modal({
     title: 'Push',
     body: `<p class="hint">${esc(window.t('Push your local changes to remote repository'))}</p>
-      <div class="field"><label>${esc(window.t('Branch:'))}</label><select id="pd-branch">${state.branches.map((b) => `<option ${b.name === start ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>${esc(window.t('To:'))}</label><select id="pd-to"></select></div>
+      <div class="field"><label>${esc(window.t('Branch:'))}</label><div id="pd-branch"></div></div>
+      <div class="field"><label>${esc(window.t('To:'))}</label><div id="pd-to"></div></div>
       <label class="cl-opt"><input type="checkbox" id="pd-track"> ${esc(window.t('Create tracking reference'))}</label>
       <label class="cl-opt"><input type="checkbox" id="pd-tags"> ${esc(window.t('Push all tags'))}</label>
       <label class="cl-opt"><input type="checkbox" id="pd-force"> ${esc(window.t('Force push'))}</label>`,
     buttons: [{ label: 'Push', value: true, primary: true }, { label: 'Cancel', value: false }],
-    onOpen: (ov) => { fill(ov, false); ov.querySelector('#pd-branch').onchange = () => fill(ov, false); },
+    onOpen: (ov) => {
+      searchSelect(ov.querySelector('#pd-branch'), { options: state.branches.map((b) => ({ value: b.name, label: b.name })), value: start, onChange: () => fill(ov) });
+      searchSelect(ov.querySelector('#pd-to'), { options: [], value: '0' });
+      fill(ov);
+    },
     collect: (ov) => {
-      const t = ov.querySelector('#pd-to');
-      return { push: { branch: ov.querySelector('#pd-branch').value, to: t._list[+t.value], track: ov.querySelector('#pd-track').checked, tags: ov.querySelector('#pd-tags').checked, force: ov.querySelector('#pd-force').checked } };
+      return { push: { branch: ov.querySelector('#pd-branch').ss.value(), to: toList[+ov.querySelector('#pd-to').ss.value()], track: ov.querySelector('#pd-track').checked, tags: ov.querySelector('#pd-tags').checked, force: ov.querySelector('#pd-force').checked } };
     },
   });
   if (!res || !res.push || !res.push.to) return;
