@@ -893,4 +893,5 @@ kgLang("de", "Deutsch", {
   "Git output": "Git-Ausgabe",
   "There is no branch to push yet.": "Es gibt noch keinen Branch zum Pushen.",
   "This repository has no remote. Add one first.": "Dieses Repository hat kein Remote. Fügen Sie zuerst eines hinzu.",
+  "new": "neu",
 });

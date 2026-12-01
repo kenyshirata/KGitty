@@ -893,4 +893,5 @@ kgLang("zh-CN", "简体中文", {
   "Git output": "Git 输出",
   "There is no branch to push yet.": "还没有可推送的分支。",
   "This repository has no remote. Add one first.": "此仓库没有远程仓库，请先添加。",
+  "new": "新",
 });

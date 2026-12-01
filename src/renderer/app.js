@@ -446,7 +446,7 @@ function renderSidebar() {
   const n = state.status.length;
   const sect = (title, items) => items.length ? `<div class="sb-head">${title}</div>${items.join('')}` : '';
   const parts = {
-    branches: () => sect('Branches', refTree('branch', sbMatch(state.branches), (b) => b.track === '[gone]', (b, label, d) => `<div class="sb-item ${b.current ? 'current' : ''}" data-kind="branch" data-name="${esc(b.name)}" title="${esc(b.name)}"${indent(d)}>${trackText(b.track) ? `<span class="ab">${esc(trackText(b.track))}</span>` : ''}${branchIcon(b.track === '[gone]')}${esc(label)}</div>`)),
+    branches: () => sect('Branches', refTree('branch', sbMatch(state.branches), (b) => b.track === '[gone]', (b, label, d) => `<div class="sb-item ${b.current ? 'current' : ''}" data-kind="branch" data-name="${esc(b.name)}" title="${esc(b.name)}"${indent(d)}>${trackText(b.track) ? `<span class="ab">${esc(trackText(b.track))}</span>` : unpushedMark(b)}${branchIcon(b.track === '[gone]')}${esc(label)}</div>`)),
     remotes: () => sect('Remotes', refTree('remote', sbMatch(state.remotes), null, (b, label, d) => `<div class="sb-item" data-kind="remote" data-name="${esc(b.name)}" title="${esc(b.name)}"${indent(d)}>${icon(BRANCH_SVG)}${esc(label)}</div>`)),
     tags: () => sect('Tags', refTree('tag', sbMatch(state.tags), null, (b, label, d) => `<div class="sb-item" data-kind="tag" data-name="${esc(b.name)}" title="${esc(b.name)}"${indent(d)}>${icon(TAG_SVG)}${esc(label)}</div>`)),
     stashes: () => sect('Stashes', sbMatch(state.stashes, 'msg').map((b) => `<div class="sb-item ${state.sel.type === 'stash' && state.sel.ref === b.ref ? 'active' : ''}" data-kind="stash" data-name="${esc(b.ref)}" title="${esc(b.msg)}">${icon(STASH_SVG)}${esc(b.msg)}</div>`)),
@@ -694,6 +694,12 @@ function updateSyncBadges() {
   set('#tb-push', n(/ahead (\d+)/), '{0} commit(s) to push');
 }
 
+// A branch that is not on any remote yet (new, never pushed) gets a visible "new" mark in the sidebar.
+function unpushedMark(b) {
+  if (b.upstream || !state.remotes.length || remoteOfBranch(b.name)) return '';
+  return `<span class="ab unpushed" title="${esc(window.t('Local only — not on any remote'))}">${esc(window.t('new'))}</span>`;
+}
+
 function trackText(t) {
   if (!t) return '';
   // A branch whose remote is gone shows the alert badge on its icon instead of a mark here.
@@ -729,13 +735,15 @@ function badges(c) {
   // cloud icon on the local badge.
   const hidden = new Set();
   if (gitOpts().compactLabels) c.refs.forEach((r) => { if (r.type === 'local' || r.type === 'head') { const rem = remoteOfBranch(r.name); if (rem) hidden.add(rem); } });
-  return c.refs.filter((r) => !(r.type === 'remote' && hidden.has(r.name))).map((r) => {
+  // The log may be parsed before the refs finish loading, which would leave a remote branch typed as local.
+  const fixed = c.refs.map((r) => (r.type === 'local' && r.name.includes('/') && state.remotes.some((x) => x.name === r.name) ? { ...r, type: 'remote' } : r));
+  return fixed.filter((r) => !(r.type === 'remote' && hidden.has(r.name))).map((r) => {
     if (r.type === 'remote') return `<span class="badge remote" title="${esc(window.t('Remote branch'))}"><span class="badge-ico">${REMOTE_SVG}</span>${esc(r.name)}</span>`;
     if (r.type === 'tag') return `<span class="badge tag" title="${esc(window.t('Tag'))}"><span class="badge-ico">${TAG_SVG}</span>${esc(r.name)}</span>`;
     if (r.type !== 'local' && r.type !== 'head') return `<span class="badge ${r.type}">${esc(r.name)}</span>`;
     const rem = remoteOfBranch(r.name);
     const tip = rem ? window.t('On the remote as {0}').replace('{0}', rem) : window.t('Local only — not on any remote');
-    return `<span class="badge ${r.type}" title="${esc(tip)}"><span class="badge-ico">${rem ? REMOTE_SVG : BRANCH_SVG}</span>${esc(r.name)}</span>`;
+    return `<span class="badge ${r.type}${!rem && state.remotes.length ? ' unpushed' : ''}" title="${esc(tip)}"><span class="badge-ico">${rem ? REMOTE_SVG : BRANCH_SVG}</span>${esc(r.name)}</span>`;
   }).join('');
 }
 
@@ -845,6 +853,9 @@ function renderDetail() {
   if (t === 'wc') return renderWorkingCopy();
   if (t === 'stash') return renderStashDetail();
   if (t === 'log') {
+    // All Commits with nothing selected: show the latest commit of the current branch (HEAD) instead of an empty panel.
+    const h = state.commits.find((c) => c.hash === state.headHash) || state.commits[0];
+    if (h) return selectCommit(h.hash, true);
     $('#detail-left').innerHTML = '<div class="empty">Select a commit to see its details</div>';
     $('#detail-right').innerHTML = '';
     return;

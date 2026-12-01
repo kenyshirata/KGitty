@@ -893,4 +893,5 @@ kgLang("ru", "Русский", {
   "Git output": "Вывод Git",
   "There is no branch to push yet.": "Пока нет ветки для отправки.",
   "This repository has no remote. Add one first.": "У репозитория нет удалённого репозитория. Сначала добавьте его.",
+  "new": "новая",
 });

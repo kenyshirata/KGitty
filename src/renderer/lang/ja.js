@@ -893,4 +893,5 @@ kgLang("ja", "日本語", {
   "Git output": "Git の出力",
   "There is no branch to push yet.": "プッシュするブランチがまだありません。",
   "This repository has no remote. Add one first.": "このリポジトリにはリモートがありません。先に追加してください。",
+  "new": "新規",
 });

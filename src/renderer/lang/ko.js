@@ -893,4 +893,5 @@ kgLang("ko", "한국어", {
   "Git output": "Git 출력",
   "There is no branch to push yet.": "아직 푸시할 브랜치가 없습니다.",
   "This repository has no remote. Add one first.": "이 저장소에는 원격이 없습니다. 먼저 추가하세요.",
+  "new": "새 브랜치",
 });
