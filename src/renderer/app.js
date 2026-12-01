@@ -88,7 +88,7 @@ function closeTab(i) {
 /* ---------- git helpers ---------- */
 
 async function git(args, input) {
-  const r = await window.api.git(state.repo, args, input);
+  const r = await window.api.git(state.repo, args, input, state.live === true);
   if (r.code !== 0) throw new Error((r.stderr || r.stdout || 'git failed').trim());
   return r.stdout;
 }
@@ -104,7 +104,7 @@ function setStatus(msg, err = false) {
 async function execRun(label, fn, track) {
   if (state.busy) return;
   state.busy = true;
-  setStatus(label + '…');
+  const stopBusy = showBusy(label);
   let undo = null;
   if (track) { try { undo = await captureUndo(label); } catch { undo = null; } }
   try {
@@ -119,17 +119,79 @@ async function execRun(label, fn, track) {
     if (again === 'fix') setTimeout(() => prefsDialog(hint.tab), 0);
     return false;
   } finally {
+    stopBusy();
     state.busy = false;
     await refresh();
   }
 }
+
+// Visible feedback while an operation runs (commit hooks such as husky can take a while): the moving bar under
+// the toolbar, a spinner with the elapsed time in the status line, and a spinner on the commit button.
+function showBusy(label) {
+  const el = $('#statusbar');
+  const started = Date.now();
+  const hooks = /^(Commit|Amend commit)$/.test(label) ? ' (running hooks, if any)' : '';
+  const draw = () => {
+    const s = Math.floor((Date.now() - started) / 1000);
+    el.classList.remove('err');
+    el.innerHTML = `<span class="spinner sm"></span><span>${esc(window.t(label))}…${esc(hooks)}${s >= 2 ? ` ${s}s` : ''}</span>`;
+  };
+  draw();
+  const timer = setInterval(draw, 1000);
+  showLoading(false);
+  document.body.classList.add('busy');
+  const live = gitOpts().liveOutput;
+  if (live) liveStart(label);
+  return () => { clearInterval(timer); hideLoading(); document.body.classList.remove('busy'); if (live) liveStop(); };
+}
+
+/* Git output while the command runs (Preferences › Show Git output in real time). */
+let liveText = '';
+let liveHide = null;
+function livePanel() {
+  let el = $('#livelog');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'livelog';
+    el.className = 'livelog hidden';
+    el.innerHTML = '<div class="ll-head"><span class="spinner sm"></span><b></b><button class="ll-x" title="Close">×</button></div><pre></pre>';
+    el.querySelector('.ll-x').onclick = () => el.classList.add('hidden');
+    $('#statusbar').before(el);
+  }
+  return el;
+}
+function liveStart(label) {
+  clearTimeout(liveHide);
+  liveText = '';
+  state.live = true;
+  const el = livePanel();
+  el.querySelector('b').textContent = window.t('Git output') + ' — ' + window.t(label);
+  el.querySelector('.spinner').classList.remove('hidden');
+  el.querySelector('pre').textContent = '';
+  el.classList.remove('hidden');
+}
+function liveStop() {
+  state.live = false;
+  const el = livePanel();
+  el.querySelector('.spinner').classList.add('hidden');
+  liveHide = setTimeout(() => el.classList.add('hidden'), 2500);
+}
+window.api.onGitOutput((t) => {
+  if (!state.live) return;
+  liveText += t.replace(/\r\n/g, '\n');
+  // A carriage return rewrites the line (git's progress counters), so only the text after the last one is kept.
+  const lines = liveText.split('\n').map((l) => l.slice(l.lastIndexOf('\r') + 1)).slice(-300);
+  const pre = livePanel().querySelector('pre');
+  pre.textContent = lines.join('\n');
+  pre.scrollTop = pre.scrollHeight;
+});
 
 const run = (label, fn) => execRun(label, fn, UNDOABLE.test(label));
 const runRaw = (label, fn) => execRun(label, fn, false);
 
 /* ---------- modal / context menu ---------- */
 
-function modal({ title, body = '', fields = [], buttons }) {
+function modal({ title, body = '', fields = [], buttons, collect, onOpen }) {
   return new Promise((resolve) => {
     const ov = $('#overlay');
     ov.innerHTML = `<div class="modal"><h3>${esc(title)}</h3>${body}
@@ -137,16 +199,18 @@ function modal({ title, body = '', fields = [], buttons }) {
       <div class="btns">${buttons.map((b, i) => `<button class="${b.primary ? 'primary' : ''} ${b.danger ? 'danger' : ''}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
     ov.classList.remove('hidden');
     const done = (v) => {
+      const extra = collect && v === true ? collect(ov) : null;
       const vals = fields.map((_, i) => $('#mf' + i).value.trim());
       ov.classList.add('hidden');
       ov.innerHTML = '';
-      resolve(v === true || v === 'ok' ? (fields.length ? vals : true) : v === false ? null : v);
+      resolve(extra || (v === true || v === 'ok' ? (fields.length ? vals : true) : v === false ? null : v));
     };
     ov.querySelectorAll('button').forEach((b) => (b.onclick = () => done(buttons[+b.dataset.i].value)));
     ov.onkeydown = (e) => {
       if (e.key === 'Escape') done(false);
       if (e.key === 'Enter' && fields.length) done(buttons.find((b) => b.primary).value);
     };
+    if (onOpen) onOpen(ov);
     const first = $('#mf0');
     if (first) { first.focus(); first.select(); } else ov.querySelector('button.primary, button').focus();
   });
@@ -957,7 +1021,7 @@ async function doCommit() {
   state.draft = '';
   if (state.sel.type === 'wc' && $('#msg')) { fillMessage(''); $('#amend').checked = false; amendFilled = null; }
   // An amended commit would need a force push, so only new commits are pushed automatically.
-  if (ok !== false && ok !== undefined && !amend && gitOpts().pushOnCommit) await push();
+  if (ok !== false && ok !== undefined && !amend && gitOpts().pushOnCommit) await quickPush();
   return ok;
 }
 
@@ -995,7 +1059,8 @@ const pull = () => run('Pull', () => gitAllowConflict(['pull']));
 const NO_UPSTREAM = /no upstream|--set-upstream/;
 const PUSH_REJECTED = /rejected|non-fast-forward|fetch first|stale info/i;
 
-async function push() {
+// Quick push of the current branch (used after a commit when "Push automatically on commit" is on).
+async function quickPush() {
   if (state.busy) return;
   let rejected = false;
   await run('Push', async () => {
@@ -1010,6 +1075,70 @@ async function push() {
   setStatus('Push rejected by the remote', true);
   const ok = await confirm2('Push rejected', 'The remote branch has commits you do not have, or its history differs (for example after a rebase). Force push with --force-with-lease? It overwrites the remote branch only if nobody pushed to it since your last fetch.', true);
   if (ok) forcePush(true);
+}
+
+// The Push dialog: which local branch goes to which remote branch, with tracking, tags and force options.
+async function push() {
+  if (state.busy || !state.repo) return;
+  if (!state.branches.length) return notice('Push', 'There is no branch to push yet.');
+  const remotes = [...new Set(state.remotes.map((r) => r.name.split('/')[0]))];
+  const rl = await window.api.git(state.repo, ['remote']);
+  for (const r of rl.stdout.split('\n').map((x) => x.trim()).filter(Boolean)) if (!remotes.includes(r)) remotes.push(r);
+  if (!remotes.length) return notice('Push', 'This repository has no remote. Add one first.');
+  const optsFor = (name) => {
+    const b = state.branches.find((x) => x.name === name);
+    const out = [];
+    for (const r of remotes) {
+      const has = state.remotes.some((x) => x.name === r + '/' + name);
+      if (!has) out.push({ remote: r, branch: name, label: window.t('new ({0})').replace('{0}', r + '/' + name) });
+    }
+    for (const x of state.remotes) {
+      const i = x.name.indexOf('/');
+      out.push({ remote: x.name.slice(0, i), branch: x.name.slice(i + 1), label: x.name });
+    }
+    const want = b && b.upstream ? b.upstream : null;
+    out.sort((p, q) => (p.label === want ? -1 : q.label === want ? 1 : 0));
+    return out;
+  };
+  const start = state.head || state.branches[0].name;
+  const fill = (ov, keepTracking) => {
+    const name = ov.querySelector('#pd-branch').value;
+    const list = optsFor(name);
+    const sel = ov.querySelector('#pd-to');
+    sel.innerHTML = list.map((o, i) => `<option value="${i}">${esc(o.label)}</option>`).join('');
+    sel._list = list;
+    if (!keepTracking) {
+      const b = state.branches.find((x) => x.name === name);
+      ov.querySelector('#pd-track').checked = !(b && b.upstream && list[0] && list[0].label === b.upstream);
+    }
+  };
+  const res = await modal({
+    title: 'Push',
+    body: `<p class="hint">${esc(window.t('Push your local changes to remote repository'))}</p>
+      <div class="field"><label>${esc(window.t('Branch:'))}</label><select id="pd-branch">${state.branches.map((b) => `<option ${b.name === start ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>${esc(window.t('To:'))}</label><select id="pd-to"></select></div>
+      <label class="cl-opt"><input type="checkbox" id="pd-track"> ${esc(window.t('Create tracking reference'))}</label>
+      <label class="cl-opt"><input type="checkbox" id="pd-tags"> ${esc(window.t('Push all tags'))}</label>
+      <label class="cl-opt"><input type="checkbox" id="pd-force"> ${esc(window.t('Force push'))}</label>`,
+    buttons: [{ label: 'Push', value: true, primary: true }, { label: 'Cancel', value: false }],
+    onOpen: (ov) => { fill(ov, false); ov.querySelector('#pd-branch').onchange = () => fill(ov, false); },
+    collect: (ov) => {
+      const t = ov.querySelector('#pd-to');
+      return { push: { branch: ov.querySelector('#pd-branch').value, to: t._list[+t.value], track: ov.querySelector('#pd-track').checked, tags: ov.querySelector('#pd-tags').checked, force: ov.querySelector('#pd-force').checked } };
+    },
+  });
+  if (!res || !res.push || !res.push.to) return;
+  const o = res.push;
+  const args = ['push', ...(o.force ? ['--force-with-lease'] : []), ...(o.track ? ['--set-upstream'] : []), ...(o.tags ? ['--tags'] : []), o.to.remote, `${o.branch}:refs/heads/${o.to.branch}`];
+  let rejected = false;
+  await run(o.force ? 'Force push' : 'Push', async () => {
+    try { await git(args); }
+    catch (e) { if (o.force || !PUSH_REJECTED.test(e.message)) throw e; rejected = true; }
+  });
+  if (!rejected) return;
+  setStatus('Push rejected by the remote', true);
+  const ok = await confirm2('Push rejected', 'The remote branch has commits you do not have, or its history differs (for example after a rebase). Force push with --force-with-lease? It overwrites the remote branch only if nobody pushed to it since your last fetch.', true);
+  if (ok) run('Force push', () => git(['push', '--force-with-lease', ...args.slice(1).filter((a) => a !== '--force-with-lease')]));
 }
 
 async function forcePush(confirmed = false) {

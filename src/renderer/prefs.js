@@ -97,6 +97,7 @@ async function prefsDialog(tab) {
         <div class="pf-inline"><label for="go-branchSpace">Space character in branch names:</label><select id="go-branchSpace">${['-', '_'].map((c) => `<option value="${c}" ${go.branchSpace === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
         <label class="cl-opt"><input type="checkbox" id="go-pushOnCommit" ${go.pushOnCommit ? 'checked' : ''}> Push automatically on commit</label>
         <label class="cl-opt"><input type="checkbox" id="go-compactLabels" ${go.compactLabels ? 'checked' : ''}> Compact branch labels</label>
+        <label class="cl-opt"><input type="checkbox" id="go-liveOutput" ${go.liveOutput ? 'checked' : ''}> Show Git output in real time</label>
         <p class="hint">Automatic fetch runs every 10 minutes for the open repository and never asks for a password.</p>
       </div>
       </div>
@@ -245,7 +246,7 @@ async function prefsDialog(tab) {
       setSbLayout(sbl);
       setGitOpts({
         sourceDir: $('#go-sourceDir').value.trim(),
-        ...Object.fromEntries(['autoFetch', 'fetchTags', 'tabDirty', 'submodulesOnCheckout', 'pushOnCommit', 'compactLabels'].map((k) => [k, $('#go-' + k).checked])),
+        ...Object.fromEntries(['autoFetch', 'fetchTags', 'tabDirty', 'submodulesOnCheckout', 'pushOnCommit', 'compactLabels', 'liveOutput'].map((k) => [k, $('#go-' + k).checked])),
         branchSpace: $('#go-branchSpace').value,
       });
       gcmWindow = $('#pf-gcm').checked;

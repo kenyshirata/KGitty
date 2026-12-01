@@ -1,7 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
-  git: (cwd, args, input) => ipcRenderer.invoke('git', cwd, args, input),
+  git: (cwd, args, input, live) => ipcRenderer.invoke('git', cwd, args, input, live === true),
+  onGitOutput: (cb) => ipcRenderer.on('git-out', (_e, text) => cb(String(text))),
   gitQuiet: (cwd, args) => ipcRenderer.invoke('git-quiet', cwd, args),
   gitBlob: (repo, spec) => ipcRenderer.invoke('git-blob', repo, spec),
   readFileB64: (repo, rel) => ipcRenderer.invoke('read-file-b64', repo, rel),

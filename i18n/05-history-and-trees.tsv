@@ -321,3 +321,13 @@ Could not work out the pull request address for {0}.	Não foi possível descobri
 Copied {0}	{0} copiado	{0} copiado	{0} copié	{0} kopiert	{0} скопировано	已复制 {0}	{0} をコピーしました	{0} 복사됨
 Pull request	Pull Request	Pull Request	Pull Request	Pull Request	Pull Request	拉取请求	プルリクエスト	풀 리퀘스트
 New Tag…	Nova tag…	Nueva etiqueta…	Nouvelle étiquette…	Neues Tag…	Новый тег…	新建标签…	新しいタグ…	새 태그…
+Push your local changes to remote repository	Envie suas alterações locais para o repositório remoto	Envía tus cambios locales al repositorio remoto	Envoyer vos modifications locales vers le dépôt distant	Lokale Änderungen in das Remote-Repository übertragen	Отправить локальные изменения в удалённый репозиторий	将本地更改推送到远程仓库	ローカルの変更をリモートリポジトリにプッシュします	로컬 변경 사항을 원격 저장소로 푸시합니다
+Branch:	Branch:	Rama:	Branche :	Branch:	Ветка:	分支：	ブランチ:	브랜치:
+To:	Para:	A:	Vers :	Nach:	Куда:	目标：	送信先:	대상:
+new ({0})	nova ({0})	nueva ({0})	nouvelle ({0})	neu ({0})	новая ({0})	新建 ({0})	新規 ({0})	새 브랜치 ({0})
+Create tracking reference	Criar referência de rastreamento	Crear referencia de seguimiento	Créer la référence de suivi	Tracking-Referenz anlegen	Создать ссылку отслеживания	创建跟踪引用	トラッキング参照を作成	추적 참조 만들기
+Push all tags	Enviar todas as tags	Enviar todas las etiquetas	Pousser toutes les étiquettes	Alle Tags pushen	Отправить все теги	推送所有标签	すべてのタグをプッシュ	모든 태그 푸시
+Show Git output in real time	Exibir a saída do Git em tempo real	Mostrar la salida de Git en tiempo real	Afficher la sortie de Git en temps réel	Git-Ausgabe in Echtzeit anzeigen	Показывать вывод Git в реальном времени	实时显示 Git 输出	Git の出力をリアルタイムで表示	Git 출력을 실시간으로 표시
+Git output	Saída do Git	Salida de Git	Sortie de Git	Git-Ausgabe	Вывод Git	Git 输出	Git の出力	Git 출력
+There is no branch to push yet.	Ainda não há branch para enviar.	Aún no hay ninguna rama para enviar.	Aucune branche à pousser pour l'instant.	Es gibt noch keinen Branch zum Pushen.	Пока нет ветки для отправки.	还没有可推送的分支。	プッシュするブランチがまだありません。	아직 푸시할 브랜치가 없습니다.
+This repository has no remote. Add one first.	Este repositório não tem remoto. Adicione um primeiro.	Este repositorio no tiene remoto. Añade uno primero.	Ce dépôt n'a pas de dépôt distant. Ajoutez-en un d'abord.	Dieses Repository hat kein Remote. Fügen Sie zuerst eines hinzu.	У репозитория нет удалённого репозитория. Сначала добавьте его.	此仓库没有远程仓库，请先添加。	このリポジトリにはリモートがありません。先に追加してください。	이 저장소에는 원격이 없습니다. 먼저 추가하세요.

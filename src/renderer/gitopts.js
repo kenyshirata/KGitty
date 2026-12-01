@@ -12,6 +12,7 @@ const GIT_OPTS_DEFAULT = {
   pushOnCommit: false,
   compactLabels: true,
   sourceDir: '',
+  liveOutput: false,
 };
 const AUTO_FETCH_MS = 10 * 60 * 1000;
 

@@ -121,7 +121,7 @@ function authEnv() {
 }
 
 // Runs git and always resolves with { code, stdout, stderr }.
-function runGit(cwd, args, input, extraEnv) {
+function runGit(cwd, args, input, extraEnv, onData) {
   return new Promise((resolve) => {
     const child = execFile(
       'git',
@@ -138,10 +138,20 @@ function runGit(cwd, args, input, extraEnv) {
       }
     );
     if (input != null) child.stdin.end(input);
+    if (onData) {
+      child.stdout.on('data', (d) => onData(d.toString()));
+      child.stderr.on('data', (d) => onData(d.toString()));
+    }
   });
 }
 
-ipcMain.handle('git', (_e, cwd, args, input) => runGit(cwd, args, input));
+// With `live`, the output of the command is also sent to the window while it runs (Preferences › Show Git output
+// in real time). Network commands get --progress so git reports progress even though its output is not a terminal.
+ipcMain.handle('git', (e, cwd, args, input, live) => {
+  if (live !== true) return runGit(cwd, args, input);
+  const a = ['push', 'fetch', 'pull', 'clone'].includes(args[0]) ? [args[0], '--progress', ...args.slice(1)] : args;
+  return runGit(cwd, a, input, undefined, (t) => { if (!e.sender.isDestroyed()) e.sender.send('git-out', t); });
+});
 
 // Background git (automatic fetch, status of other tabs): never asks for credentials, it just fails instead.
 ipcMain.handle('git-quiet', (_e, cwd, args) => runGit(cwd, args, null, {
