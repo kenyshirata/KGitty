@@ -113,6 +113,8 @@ async function execRun(label, fn, track) {
     if (undo) pushUndo(undo);
     return out;
   } catch (e) {
+    // The operation is over: stop the spinner and timer before the error dialog is shown (it waits for the user).
+    stopBusy();
     setStatus(e.message.split('\n')[0], true);
     const hint = errorHint(e.message);
     const again = await modal({ title: label + ' failed', body: `<pre>${esc(e.message)}</pre>${hint ? `<p class="hint">${esc(hint.text)}</p>` : ''}`, buttons: [{ label: 'Close', value: hint ? 'close' : true, primary: !hint }, ...(hint ? [{ label: hint.action, value: 'fix', primary: true }] : [])] });
@@ -142,7 +144,13 @@ function showBusy(label) {
   document.body.classList.add('busy');
   const live = gitOpts().liveOutput;
   if (live) liveStart(label);
-  return () => { clearInterval(timer); hideLoading(); document.body.classList.remove('busy'); if (live) liveStop(); };
+  let stopped = false;
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    clearInterval(timer); hideLoading(); document.body.classList.remove('busy');
+    if (live) liveStop();
+  };
 }
 
 /* Git output while the command runs (Preferences › Show Git output in real time). */
