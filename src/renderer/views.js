@@ -395,6 +395,22 @@ let amendFilled = null;
 $('#wc-commit').addEventListener('input', (e) => { if (e.target.id === 'msg') updateSubjectCount(); });
 $('#wc-commit').addEventListener('click', (e) => { if (e.target.closest('#do-commit')) doCommit(); });
 
+// Pasting multi-line text into the subject keeps the first line there and moves the rest to the description.
+$('#wc-commit').addEventListener('paste', (e) => {
+  if (e.target.id !== 'msg') return;
+  const text = (e.clipboardData.getData('text') || '').replace(/\r\n?/g, '\n');
+  if (!text.includes('\n')) return;
+  e.preventDefault();
+  const s = e.target, d = $('#desc');
+  const before = s.value.slice(0, s.selectionStart), after = s.value.slice(s.selectionEnd);
+  const p = splitMessage(before + text + after);
+  s.value = p.subject;
+  d.value = p.desc + (d.value ? (p.desc ? '\n' : '') + d.value : '');
+  updateSubjectCount();
+  d.focus();
+  d.setSelectionRange(0, 0);
+});
+
 // Enter in the subject moves to the description; Backspace at the very start of the description (nothing
 // selected) goes back to the end of the subject — the reverse of that Enter, so nothing is deleted.
 $('#wc-commit').addEventListener('keydown', (e) => {
