@@ -900,4 +900,7 @@ kgLang("es", "Español", {
   "Stash and reapply local changes": "Hacer stash y reaplicar los cambios locales",
   "This repository has no remote branches to pull from. Fetch first.": "Este repositorio no tiene ramas remotas de las que traer. Haz un fetch primero.",
   "Committed. Automatic push skipped because you changed tab.": "Commit hecho. Se omitió el push automático porque cambiaste de pestaña.",
+  "No changelog available.": "No hay changelog disponible.",
+  "installed": "instalada",
+  "Changelog": "Registro de cambios",
 });

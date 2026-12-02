@@ -45,6 +45,24 @@ async function loadPrefs(scope) {
   return { name, email, signkey, gpgsign: gpgsign === 'true', format: format || 'openpgp', effective };
 }
 
+// CHANGELOG.md: "## 0.2.31 — 2026-12-02" headings, each followed by "- " bullet points.
+function parseChangelog(text) {
+  const out = [];
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const h = /^##\s+(\S+)(?:\s+[—-]\s+(\S+))?/.exec(line);
+    if (h) out.push({ version: h[1], date: h[2] || '', items: [] });
+    else if (out.length && /^\s*-\s+/.test(line)) out[out.length - 1].items.push(line.replace(/^\s*-\s+/, ''));
+  }
+  return out;
+}
+
+function changelogHtml(list, current) {
+  if (!list.length) return `<p class="hint">${esc(window.t('No changelog available.'))}</p>`;
+  return `<div class="changelog" data-no-i18n>${list.map((v, i) => `<details ${i === 0 || v.version === current ? 'open' : ''}>
+    <summary><b>${esc(v.version)}</b>${v.version === current ? ` <span class="cl-cur">${esc(window.t('installed'))}</span>` : ''}<span class="cl-date">${esc(v.date)}</span></summary>
+    <ul>${v.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>`).join('')}</div>`;
+}
+
 const PREF_TABS = [['general', 'General'], ['sidebar', 'Sidebar'], ['appearance', 'Appearance'], ['commit', 'Commit'], ['git', 'Git'], ['integration', 'Integration'], ['updates', 'Updates']];
 let prefTab = 'general';
 
@@ -56,6 +74,7 @@ async function prefsDialog(tab) {
   const helperOrig = await cfgGet('--global', 'credential.helper');
   let helper = helperOrig;
   const appVersion = await window.api.appVersion();
+  const changelog = parseChangelog(await window.api.changelog());
   const effHelpers = (await window.api.git(cfgCwd(), ['config', '--get-all', 'credential.helper'])).stdout.split('\n').filter(Boolean);
   const mt = await cfgGet('--global', 'merge.tool');
   const mtPath = mt ? await cfgGet('--global', `mergetool.${mt}.path`) : '';
@@ -149,6 +168,9 @@ async function prefsDialog(tab) {
         <p class="hint">KGitty ${esc(appVersion)} · <span id="upd-line">${esc(updateLine(updState))}</span></p>
         <label class="cl-opt"><input type="checkbox" id="pf-upd-auto" ${updateOpts().auto ? 'checked' : ''}> Check for updates automatically</label>
         <button id="pf-upd-check">Check now</button>
+      </div>
+      <div class="pf-sec"><div class="sb-head">Changelog</div>
+        ${changelogHtml(changelog, appVersion)}
       </div>
       </div>
       </div>

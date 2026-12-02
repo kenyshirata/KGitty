@@ -160,6 +160,11 @@ ipcMain.handle('git-quiet', (_e, cwd, args) => runGit(cwd, args, null, {
 }));
 
 // True if a path inside the git dir exists (e.g. "rebase-merge" while a rebase is running).
+// The changelog shipped with the app (CHANGELOG.md), shown in Preferences › Updates.
+ipcMain.handle('changelog', () => {
+  try { return fs.readFileSync(path.join(app.getAppPath(), 'CHANGELOG.md'), 'utf8'); } catch { return ''; }
+});
+
 ipcMain.handle('git-path-exists', async (_e, repo, name) => {
   const r = await runGit(repo, ['rev-parse', '--git-path', name]);
   return r.code === 0 && fs.existsSync(path.resolve(repo, r.stdout.trim()));

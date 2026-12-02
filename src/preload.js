@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   gitPathExists: (repo, name) => ipcRenderer.invoke('git-path-exists', repo, name),
   rebaseInteractive: (repo, base, items) => ipcRenderer.invoke('rebase-interactive', repo, base, items),
   appVersion: () => ipcRenderer.invoke('app-version'),
+  changelog: () => ipcRenderer.invoke('changelog'),
   onUpdateStatus: (cb) => ipcRenderer.on('update-status', (_e, s) => cb(s)),
   updateState: () => ipcRenderer.invoke('update-state'),
   setUpdateOpts: (o) => ipcRenderer.invoke('update-opts', o),

@@ -785,3 +785,12 @@ body.busy #do-commit::before { content: ""; display: inline-block; width: 11px; 
 .pl-into { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
 
 .tab .tab-spin { margin-right: 6px; }
+
+.changelog { max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+.changelog details { border-bottom: 1px solid var(--border); padding: 4px 10px; }
+.changelog details:last-child { border-bottom: 0; }
+.changelog summary { cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.changelog .cl-date { margin-left: auto; color: var(--dim); font-size: 12px; }
+.changelog .cl-cur { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; padding: 0 6px; border-radius: 8px; background: var(--accent-bg); color: var(--accent); }
+.changelog ul { margin: 2px 0 8px; padding-left: 20px; }
+.changelog li { margin: 2px 0; user-select: text; }

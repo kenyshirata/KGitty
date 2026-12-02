@@ -900,4 +900,7 @@ kgLang("ko", "한국어", {
   "Stash and reapply local changes": "로컬 변경 사항을 스태시하고 다시 적용",
   "This repository has no remote branches to pull from. Fetch first.": "이 저장소에는 가져올 원격 브랜치가 없습니다. 먼저 페치하세요.",
   "Committed. Automatic push skipped because you changed tab.": "커밋했습니다. 탭을 전환하여 자동 푸시를 건너뛰었습니다.",
+  "No changelog available.": "사용 가능한 변경 내역이 없습니다.",
+  "installed": "설치됨",
+  "Changelog": "변경 내역",
 });
