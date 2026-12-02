@@ -12,7 +12,9 @@ const freshRepoState = () => ({
   branches: [], remotes: [], tags: [], stashes: [], head: null, headHash: null,
   status: [], sel: { type: 'log' }, file: null, filter: '', draft: '', hunks: null, op: null, conflict: null, undo: [], redo: [], submodules: [], worktrees: [], flow: null, lfs: { available: false, patterns: [] }, dtab: 'commit', treeOpen: {}, lastCommit: null,
 });
-const state = { busy: false, ...freshRepoState() };
+const state = { ...freshRepoState() };
+// "Busy" is per tab: a running operation (commit with hooks, push, ...) blocks only its own tab, so other tabs can work.
+Object.defineProperty(state, 'busy', { get: () => active >= 0 && !!tabs[active] && !!tabs[active].op });
 
 /* ---------- tabs ---------- */
 
@@ -33,13 +35,12 @@ function persistTabs() {
 
 function renderTabs() {
   $('#tabs').innerHTML =
-    tabs.map((t, i) => `<div class="tab ${i === active ? 'active' : ''}${t.mgr ? ' mgr-tab' : ''}${tabMeta(t).color ? ' colored' : ''}" style="${tabMeta(t).color ? `--tc:${tabMeta(t).color}` : ''}" data-i="${i}" draggable="true" title="${esc(t.mgr ? window.t('Repository Manager') : t.repo)}">${t.dirty && gitOpts().tabDirty ? `<span class="tab-dot" title="${esc(window.t('Uncommitted changes'))}">●</span>` : ''}<span class="tname">${esc(tabLabel(t))}</span><span class="x" data-close="${i}">✕</span></div>`).join('') +
+    tabs.map((t, i) => `<div class="tab ${i === active ? 'active' : ''}${t.mgr ? ' mgr-tab' : ''}${tabMeta(t).color ? ' colored' : ''}" style="${tabMeta(t).color ? `--tc:${tabMeta(t).color}` : ''}" data-i="${i}" draggable="true" title="${esc(t.mgr ? window.t('Repository Manager') : t.repo)}">${t.dirty && gitOpts().tabDirty ? `<span class="tab-dot" title="${esc(window.t('Uncommitted changes'))}">●</span>` : ''}${t.op ? `<span class="spinner sm tab-spin" title="${esc(window.t(t.op.label))}…"></span>` : ''}<span class="tname">${esc(tabLabel(t))}</span><span class="x" data-close="${i}">✕</span></div>`).join('') +
     '<button class="tab-add" id="tab-add" title="New tab — repository manager">+</button>';
   if (typeof renderTabList === 'function') renderTabList();
 }
 
 async function activate(i) {
-  if (state.busy) return setStatus('Wait for the running operation to finish', true);
   snapshot();
   // The commit box keeps its text across refreshes; a different tab starts from that tab's own draft.
   $('#wc-commit').innerHTML = '';
@@ -52,6 +53,7 @@ async function activate(i) {
     Object.assign(state, freshRepoState());
     renderTabs();
     persistTabs();
+    syncBusyUi();
     return showMgr();
   }
   hideMgr();
@@ -63,11 +65,13 @@ async function activate(i) {
   renderTabs();
   persistTabs();
   if (t.snap) { renderSidebar(); renderList(); renderDetail(); }
-  await refresh();
+  syncBusyUi();
+  // A tab with a running operation is refreshed when that operation ends, so git is not asked while it holds its locks.
+  if (!t.op) await refresh();
 }
 
 function closeTab(i) {
-  if (state.busy) return;
+  if (tabs[i] && tabs[i].op) return setStatus('Wait for the running operation to finish', true);
   const wasActive = i === active;
   tabs.splice(i, 1);
   if (!tabs.length) {
@@ -87,8 +91,20 @@ function closeTab(i) {
 
 /* ---------- git helpers ---------- */
 
+// The operation (see execRun) whose code is running right now. Its git calls go to its own repository even if the
+// user has switched to another tab meanwhile; outside an operation git runs in the repository that is shown.
+let curOp = null;
+const keepOp = (op) => { curOp = op; setTimeout(() => { if (curOp === op) curOp = null; }, 0); };
+
+async function apiGit(args, input) {
+  const op = curOp;
+  const r = await window.api.git(op ? op.repo : state.repo, args, input, op && op.live ? op.id : false);
+  if (op) keepOp(op); // the code that continues after this await still belongs to the operation
+  return r;
+}
+
 async function git(args, input) {
-  const r = await window.api.git(state.repo, args, input, state.live === true);
+  const r = await apiGit(args, input);
   if (r.code !== 0) throw new Error((r.stderr || r.stdout || 'git failed').trim());
   return r.stdout;
 }
@@ -101,60 +117,93 @@ function setStatus(msg, err = false) {
 
 // Runs a repository operation with busy-state, status line and error dialog. Destructive operations
 // (see UNDOABLE) snapshot the repository first so they can be undone. Resolves to false on failure.
+// Each tab can run one operation at a time, and tabs run theirs independently (a commit hook in one project does
+// not block another project).
+let opSeq = 0;
+const opsById = new Map();
+
+function pushUndoFor(tab, undo) {
+  if (tabs[active] === tab) return pushUndo(undo);
+  if (!tab.snap) return;
+  tab.snap.undo.push(undo);
+  if (tab.snap.undo.length > UNDO_LIMIT) tab.snap.undo.shift();
+  tab.snap.redo = [];
+}
+
+function endOp(op) {
+  if (op.ended) return;
+  op.ended = true;
+  const wasActive = tabs[active] === op.tab;
+  if (op.tab.op === op) op.tab.op = null;
+  opsById.delete(op.id);
+  renderTabs();
+  syncBusyUi();
+  if (op.live && wasActive) liveFinish(op);
+}
+
 async function execRun(label, fn, track) {
-  if (state.busy) return;
-  state.busy = true;
-  const stopBusy = showBusy(label);
+  if (state.busy || active < 0) return;
+  const tab = tabs[active];
+  const op = { id: ++opSeq, label, repo: state.repo, tab, started: Date.now(), live: gitOpts().liveOutput, liveText: '' };
+  const name = op.repo.split(/[\\/]/).pop();
+  const where = () => (tabs[active] === tab ? '' : name + ': ');
+  tab.op = op;
+  opsById.set(op.id, op);
+  renderTabs();
+  syncBusyUi();
   let undo = null;
   if (track) { try { undo = await captureUndo(label); } catch { undo = null; } }
   try {
-    const out = await fn();
-    setStatus(label + ' — done');
-    if (undo) pushUndo(undo);
+    curOp = op;
+    const p = fn();
+    curOp = null;
+    const out = await p;
+    endOp(op);
+    setStatus(where() + label + ' — done');
+    if (undo) pushUndoFor(tab, undo);
     return out;
   } catch (e) {
-    // The operation is over: stop the spinner and timer before the error dialog is shown (it waits for the user).
-    stopBusy();
-    setStatus(e.message.split('\n')[0], true);
+    endOp(op);
+    setStatus(where() + e.message.split('\n')[0], true);
     const hint = errorHint(e.message);
-    const again = await modal({ title: label + ' failed', body: `<pre>${esc(e.message)}</pre>${hint ? `<p class="hint">${esc(hint.text)}</p>` : ''}`, buttons: [{ label: 'Close', value: hint ? 'close' : true, primary: !hint }, ...(hint ? [{ label: hint.action, value: 'fix', primary: true }] : [])] });
+    const repoNote = tabs[active] === tab ? '' : `<p class="hint">${esc(op.repo)}</p>`;
+    const again = await modal({ title: label + ' failed', body: `${repoNote}<pre>${esc(e.message)}</pre>${hint ? `<p class="hint">${esc(hint.text)}</p>` : ''}`, buttons: [{ label: 'Close', value: hint ? 'close' : true, primary: !hint }, ...(hint ? [{ label: hint.action, value: 'fix', primary: true }] : [])] });
     if (again === 'fix') setTimeout(() => prefsDialog(hint.tab), 0);
     return false;
   } finally {
-    stopBusy();
-    state.busy = false;
-    await refresh();
+    curOp = null;
+    endOp(op);
+    if (tabs[active] === tab) await refresh();
   }
 }
 
-// Visible feedback while an operation runs (commit hooks such as husky can take a while): the moving bar under
-// the toolbar, a spinner with the elapsed time in the status line, and a spinner on the commit button.
-function showBusy(label) {
+/* Feedback while an operation runs (commit hooks such as husky can take a while): the moving bar under the toolbar,
+   a spinner with the elapsed time in the status line and a spinner on the commit button, for the tab shown; every
+   tab with a running operation also shows a spinner. */
+const activeOp = () => { const t = tabs[active]; return (t && t.op) || null; };
+let busyLoadHeld = false;
+
+function drawBusy(op) {
   const el = $('#statusbar');
-  const started = Date.now();
-  const hooks = /^(Commit|Amend commit)$/.test(label) ? ' (running hooks, if any)' : '';
-  const draw = () => {
-    const s = Math.floor((Date.now() - started) / 1000);
-    el.classList.remove('err');
-    el.innerHTML = `<span class="spinner sm"></span><span>${esc(window.t(label))}…${esc(hooks)}${s >= 2 ? ` ${s}s` : ''}</span>`;
-  };
-  draw();
-  const timer = setInterval(draw, 1000);
-  showLoading(false);
-  document.body.classList.add('busy');
-  const live = gitOpts().liveOutput;
-  if (live) liveStart(label);
-  let stopped = false;
-  return () => {
-    if (stopped) return;
-    stopped = true;
-    clearInterval(timer); hideLoading(); document.body.classList.remove('busy');
-    if (live) liveStop();
-  };
+  const s = Math.floor((Date.now() - op.started) / 1000);
+  const hooks = /^(Commit|Amend commit)$/.test(op.label) ? ' (running hooks, if any)' : '';
+  el.classList.remove('err');
+  el.innerHTML = `<span class="spinner sm"></span><span>${esc(window.t(op.label))}…${esc(hooks)}${s >= 2 ? ` ${s}s` : ''}</span>`;
 }
 
-/* Git output while the command runs (Preferences › Show Git output in real time). */
-let liveText = '';
+function syncBusyUi() {
+  const op = activeOp();
+  document.body.classList.toggle('busy', !!op);
+  if (op && !busyLoadHeld) { busyLoadHeld = true; showLoading(false); }
+  else if (!op && busyLoadHeld) { busyLoadHeld = false; hideLoading(); }
+  const el = $('#statusbar');
+  if (op) drawBusy(op);
+  else if (el.querySelector('.spinner')) el.textContent = '';
+  renderLive();
+}
+setInterval(() => { const op = activeOp(); if (op) drawBusy(op); }, 1000);
+
+/* Git output while the command runs (Preferences › Show Git output in real time), kept per operation. */
 let liveHide = null;
 function livePanel() {
   let el = $('#livelog');
@@ -168,30 +217,33 @@ function livePanel() {
   }
   return el;
 }
-function liveStart(label) {
+function drawLive(op, running) {
   clearTimeout(liveHide);
-  liveText = '';
-  state.live = true;
   const el = livePanel();
-  el.querySelector('b').textContent = window.t('Git output') + ' — ' + window.t(label);
-  el.querySelector('.spinner').classList.remove('hidden');
-  el.querySelector('pre').textContent = '';
-  el.classList.remove('hidden');
-}
-function liveStop() {
-  state.live = false;
-  const el = livePanel();
-  el.querySelector('.spinner').classList.add('hidden');
-  liveHide = setTimeout(() => el.classList.add('hidden'), 2500);
-}
-window.api.onGitOutput((t) => {
-  if (!state.live) return;
-  liveText += t.replace(/\r\n/g, '\n');
+  el.querySelector('b').textContent = window.t('Git output') + ' — ' + window.t(op.label);
+  el.querySelector('.spinner').classList.toggle('hidden', !running);
   // A carriage return rewrites the line (git's progress counters), so only the text after the last one is kept.
-  const lines = liveText.split('\n').map((l) => l.slice(l.lastIndexOf('\r') + 1)).slice(-300);
-  const pre = livePanel().querySelector('pre');
+  const lines = op.liveText.split('\n').map((l) => l.slice(l.lastIndexOf('\r') + 1)).slice(-300);
+  const pre = el.querySelector('pre');
   pre.textContent = lines.join('\n');
   pre.scrollTop = pre.scrollHeight;
+  el.classList.remove('hidden');
+}
+function renderLive() {
+  const op = activeOp();
+  if (op && op.live) return drawLive(op, true);
+  clearTimeout(liveHide);
+  livePanel().classList.add('hidden');
+}
+function liveFinish(op) {
+  drawLive(op, false);
+  liveHide = setTimeout(() => livePanel().classList.add('hidden'), 2500);
+}
+window.api.onGitOutput(({ id, text }) => {
+  const op = opsById.get(id);
+  if (!op) return;
+  op.liveText = (op.liveText + text.replace(/\r\n/g, '\n')).slice(-30000);
+  if (activeOp() === op) drawLive(op, true);
 });
 
 const run = (label, fn) => execRun(label, fn, UNDOABLE.test(label));
@@ -1036,7 +1088,14 @@ async function doCommit() {
   if (!subject && !amend) return setStatus('Enter a commit subject', true);
   if (state.status.some((f) => f.conflict)) return setStatus('Resolve all conflicts before committing', true);
   if (!state.status.some((f) => f.staged) && !amend) return setStatus('Nothing staged', true);
+  const tab0 = tabs[active];
   const ok = await run(amend ? 'Amend commit' : 'Commit', () => git(['commit', ...(amend ? ['--amend'] : []), ...(msg ? ['-F', '-'] : ['--no-edit'])], msg || undefined));
+  if (tabs[active] !== tab0) {
+    // The user moved to another tab while the hooks ran: only that tab's own draft is cleared.
+    if (ok !== false && ok !== undefined && tab0.snap) tab0.snap.draft = '';
+    if (ok !== false && ok !== undefined && !amend && gitOpts().pushOnCommit) setStatus('Committed. Automatic push skipped because you changed tab.');
+    return ok;
+  }
   state.draft = '';
   if (state.sel.type === 'wc' && $('#msg')) { fillMessage(''); $('#amend').checked = false; amendFilled = null; }
   // An amended commit would need a force push, so only new commits are pushed automatically.
@@ -1247,12 +1306,14 @@ async function push() {
   const o = res.push;
   const args = ['push', ...(o.force ? ['--force-with-lease'] : []), ...(o.track ? ['--set-upstream'] : []), ...(o.tags ? ['--tags'] : []), o.to.remote, `${o.branch}:refs/heads/${o.to.branch}`];
   let rejected = false;
+  const tab0 = tabs[active];
   await run(o.force ? 'Force push' : 'Push', async () => {
     try { await git(args); }
     catch (e) { if (o.force || !PUSH_REJECTED.test(e.message)) throw e; rejected = true; }
   });
   if (!rejected) return;
   setStatus('Push rejected by the remote', true);
+  if (tabs[active] !== tab0) return;
   const ok = await confirm2('Push rejected', 'The remote branch has commits you do not have, or its history differs (for example after a rebase). Force push with --force-with-lease? It overwrites the remote branch only if nobody pushed to it since your last fetch.', true);
   if (ok) run('Force push', () => git(['push', '--force-with-lease', ...args.slice(1).filter((a) => a !== '--force-with-lease')]));
 }
@@ -1304,8 +1365,9 @@ function pullRequestUrl(web, branch) {
 
 async function pushBranch(b, thenPullRequest) {
   const remote = branchRemote(b);
+  const tab0 = tabs[active];
   await run('Push', () => git(['push', ...(b.upstream ? [] : ['-u']), remote, b.name]));
-  if (!thenPullRequest) return;
+  if (!thenPullRequest || tabs[active] !== tab0) return;
   const u = await window.api.git(state.repo, ['remote', 'get-url', remote]);
   const web = u.code === 0 ? mgrWebUrl(u.stdout.trim()) : null;
   const url = web && /^https:\/\//.test(web) ? pullRequestUrl(web, b.name) : null;

@@ -148,9 +148,9 @@ function runGit(cwd, args, input, extraEnv, onData) {
 // With `live`, the output of the command is also sent to the window while it runs (Preferences › Show Git output
 // in real time). Network commands get --progress so git reports progress even though its output is not a terminal.
 ipcMain.handle('git', (e, cwd, args, input, live) => {
-  if (live !== true) return runGit(cwd, args, input);
+  if (typeof live !== 'number') return runGit(cwd, args, input);
   const a = ['push', 'fetch', 'pull', 'clone'].includes(args[0]) ? [args[0], '--progress', ...args.slice(1)] : args;
-  return runGit(cwd, a, input, undefined, (t) => { if (!e.sender.isDestroyed()) e.sender.send('git-out', t); });
+  return runGit(cwd, a, input, undefined, (t) => { if (!e.sender.isDestroyed()) e.sender.send('git-out', { id: live, text: t }); });
 });
 
 // Background git (automatic fetch, status of other tabs): never asks for credentials, it just fails instead.

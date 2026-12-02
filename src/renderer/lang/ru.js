@@ -899,4 +899,5 @@ kgLang("ru", "Русский", {
   "Rebase instead of merge": "Rebase вместо слияния",
   "Stash and reapply local changes": "Спрятать и снова применить локальные изменения",
   "This repository has no remote branches to pull from. Fetch first.": "В репозитории нет удалённых веток для получения. Сначала выполните fetch.",
+  "Committed. Automatic push skipped because you changed tab.": "Коммит создан. Автоматический push пропущен, так как вы переключили вкладку.",
 });

@@ -899,4 +899,5 @@ kgLang("zh-CN", "简体中文", {
   "Rebase instead of merge": "使用变基代替合并",
   "Stash and reapply local changes": "暂存并重新应用本地更改",
   "This repository has no remote branches to pull from. Fetch first.": "此仓库没有可拉取的远程分支，请先执行抓取。",
+  "Committed. Automatic push skipped because you changed tab.": "已提交。由于切换了标签页，已跳过自动推送。",
 });

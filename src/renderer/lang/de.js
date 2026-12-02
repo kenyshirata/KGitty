@@ -899,4 +899,5 @@ kgLang("de", "Deutsch", {
   "Rebase instead of merge": "Rebase statt Merge",
   "Stash and reapply local changes": "Lokale Änderungen stashen und wieder anwenden",
   "This repository has no remote branches to pull from. Fetch first.": "Dieses Repository hat keine Remote-Branches zum Pullen. Führen Sie zuerst einen Fetch aus.",
+  "Committed. Automatic push skipped because you changed tab.": "Commit erstellt. Automatischer Push übersprungen, weil Sie den Tab gewechselt haben.",
 });

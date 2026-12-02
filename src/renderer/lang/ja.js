@@ -899,4 +899,5 @@ kgLang("ja", "日本語", {
   "Rebase instead of merge": "マージではなくリベース",
   "Stash and reapply local changes": "ローカルの変更をスタッシュして再適用",
   "This repository has no remote branches to pull from. Fetch first.": "このリポジトリにはプル元のリモートブランチがありません。先にフェッチしてください。",
+  "Committed. Automatic push skipped because you changed tab.": "コミットしました。タブを切り替えたため、自動プッシュはスキップされました。",
 });

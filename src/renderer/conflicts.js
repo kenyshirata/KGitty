@@ -20,12 +20,12 @@ async function detectOperation() {
 
 // Runs a command that may legitimately stop on conflicts (merge, pull, cherry-pick, ...).
 async function gitAllowConflict(args, input) {
-  const r = await window.api.git(state.repo, args, input);
+  const r = await apiGit(args, input);
   if (r.code === 0) return r.stdout;
-  const u = await window.api.git(state.repo, ['ls-files', '-u']);
+  const u = await apiGit(['ls-files', '-u']);
   if (u.stdout.trim()) {
-    state.sel = { type: 'wc' };
-    state.file = null;
+    // Only the tab shown gets switched to its conflicts; another tab finds them when it is opened.
+    if (!curOp || tabs[active] === curOp.tab) { state.sel = { type: 'wc' }; state.file = null; }
     return r.stdout;
   }
   throw new Error((r.stderr || r.stdout || 'git failed').trim());
