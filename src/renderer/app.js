@@ -1331,10 +1331,47 @@ async function forcePush(confirmed = false) {
   });
 }
 
+// Create Branch dialog: where it starts, its name ('/' makes folders) and whether to check it out afterwards.
 async function newBranch(from, fromLabel) {
-  const typed = await prompt2('New branch', 'Branch name' + (from ? ` (from ${fromLabel || from.slice(0, 7)})` : ''));
-  const name = typed && branchNameFrom(typed);
-  if (name) run('Create branch', async () => { await git(['checkout', '-b', name, ...(from ? [from] : [])]); if (from) await afterCheckout(); });
+  if (state.busy || !state.repo) return;
+  let checkoutAfter = true;
+  try { checkoutAfter = localStorage.getItem('branchCheckout') !== '0'; } catch { /* ignore */ }
+  const at = from ? (fromLabel || from.slice(0, 7)) : (state.head || 'HEAD');
+  const res = await modal({
+    title: 'Create Branch',
+    body: `<p class="hint">${esc(window.t("Use '/' as a path separator to create folders"))}</p>
+      <div class="nb-grid">
+        <label>${esc(window.t('Create branch at:'))}</label><div class="nb-at"><span class="ss-ico">${BRANCH_SVG}</span><span data-no-i18n>${esc(at)}</span></div>
+        <label for="nb-name">${esc(window.t('Branch name:'))}</label><div class="nb-input"><span class="ss-ico">${BRANCH_SVG}</span><input type="text" id="nb-name" placeholder="${esc(window.t('Enter branch name'))}" spellcheck="false"></div>
+        <span></span><label class="cl-opt"><input type="checkbox" id="nb-checkout" ${checkoutAfter ? 'checked' : ''}> ${esc(window.t('Check out after create'))}</label>
+        <span></span><div class="nb-err hint"></div>
+      </div>`,
+    buttons: [{ label: 'Create and Checkout', value: true, primary: true }, { label: 'Cancel', value: false }],
+    onOpen: (ov) => {
+      const input = ov.querySelector('#nb-name'), cb = ov.querySelector('#nb-checkout'), err = ov.querySelector('.nb-err');
+      const ok = ov.querySelector('.btns button.primary');
+      const check = () => {
+        const name = branchNameFrom(input.value.trim());
+        let msg = '';
+        if (name && state.branches.some((b) => b.name === name)) msg = window.t('A branch with this name already exists.');
+        else if (name && !/^(?!\/|.*(?:\.\.|\/\/|@\{|\\|\.lock$|\/$|\.$))[^\s~^:?*\[\x00-\x1f\x7f]+$/.test(name)) msg = window.t('This is not a valid branch name.');
+        err.textContent = msg;
+        ok.disabled = !name || !!msg;
+        ok.textContent = window.t(cb.checked ? 'Create and Checkout' : 'Create');
+      };
+      input.oninput = check;
+      cb.onchange = check;
+      input.onkeydown = (e) => { if (e.key === 'Enter' && !ok.disabled) { e.preventDefault(); ok.click(); } };
+      check();
+      setTimeout(() => input.focus(), 0);
+    },
+    collect: (ov) => ({ branch: { name: branchNameFrom(ov.querySelector('#nb-name').value.trim()), checkout: ov.querySelector('#nb-checkout').checked } }),
+  });
+  if (!res || !res.branch || !res.branch.name) return;
+  const { name, checkout: co } = res.branch;
+  try { localStorage.setItem('branchCheckout', co ? '1' : '0'); } catch { /* ignore */ }
+  if (co) return run('Create branch', async () => { await git(['checkout', '-b', name, ...(from ? [from] : [])]); if (from) await afterCheckout(); });
+  return run('Create branch', () => git(['branch', name, ...(from ? [from] : [])]));
 }
 
 const checkout = (ref) => run('Checkout ' + ref, async () => { await git(['checkout', ref]); await afterCheckout(); });

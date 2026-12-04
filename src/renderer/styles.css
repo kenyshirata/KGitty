@@ -794,3 +794,13 @@ body.busy #do-commit::before { content: ""; display: inline-block; width: 11px; 
 .changelog .cl-cur { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; padding: 0 6px; border-radius: 8px; background: var(--accent-bg); color: var(--accent); }
 .changelog ul { margin: 2px 0 8px; padding-left: 20px; }
 .changelog li { margin: 2px 0; user-select: text; }
+
+.nb-grid { display: grid; grid-template-columns: max-content 1fr; gap: 10px 12px; align-items: center; margin-top: 6px; }
+.nb-grid > label:not(.cl-opt) { text-align: right; }
+.nb-at { display: flex; align-items: center; gap: 8px; }
+.nb-input { position: relative; display: flex; align-items: center; }
+.nb-input .ss-ico { position: absolute; left: 8px; pointer-events: none; }
+.nb-input input { width: 100%; padding-left: 28px; }
+.nb-err { color: var(--err); min-height: 0; margin: -4px 0 0; }
+.nb-err:empty { display: none; }
+.modal .btns button:disabled { opacity: .5; cursor: default; }

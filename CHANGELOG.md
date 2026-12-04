@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.33 — 2026-12-03
+- Create Branch dialog: shows where the branch starts, validates the name (existing or invalid names are refused), '/' creates folders and "Check out after create" is remembered.
+
 ## 0.2.32 — 2026-12-02
 - Preferences › Updates shows the changelog of every version (the installed one is marked).
 

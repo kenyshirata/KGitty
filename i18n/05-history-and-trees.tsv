@@ -342,3 +342,13 @@ Committed. Automatic push skipped because you changed tab.	Commit feito. O push 
 No changelog available.	Nenhum changelog disponível.	No hay changelog disponible.	Aucun journal des modifications disponible.	Kein Changelog verfügbar.	Журнал изменений недоступен.	没有可用的更新日志。	変更履歴はありません。	사용 가능한 변경 내역이 없습니다.
 installed	instalada	instalada	installée	installiert	установлена	已安装	インストール済み	설치됨
 Changelog	Histórico de alterações	Registro de cambios	Journal des modifications	Änderungsprotokoll	Журнал изменений	更新日志	変更履歴	변경 내역
+Create Branch	Criar branch	Crear rama	Créer une branche	Branch erstellen	Создать ветку	创建分支	ブランチを作成	브랜치 만들기
+Use '/' as a path separator to create folders	Use '/' como separador para criar pastas	Usa '/' como separador para crear carpetas	Utilisez '/' comme séparateur pour créer des dossiers	Verwenden Sie '/' als Trennzeichen, um Ordner anzulegen	Используйте '/' как разделитель, чтобы создавать папки	使用 '/' 作为路径分隔符来创建文件夹	'/' を区切り文字にするとフォルダーを作成できます	'/'를 구분자로 사용하면 폴더를 만들 수 있습니다
+Create branch at:	Criar branch em:	Crear rama en:	Créer la branche à :	Branch erstellen bei:	Создать ветку от:	创建分支于：	ブランチの作成元:	브랜치 생성 위치:
+Branch name:	Nome da branch:	Nombre de la rama:	Nom de la branche :	Branch-Name:	Имя ветки:	分支名称：	ブランチ名:	브랜치 이름:
+Enter branch name	Digite o nome da branch	Escribe el nombre de la rama	Saisissez le nom de la branche	Branch-Namen eingeben	Введите имя ветки	输入分支名称	ブランチ名を入力	브랜치 이름 입력
+Check out after create	Fazer checkout após criar	Hacer checkout después de crear	Extraire après la création	Nach dem Erstellen auschecken	Переключиться после создания	创建后检出	作成後にチェックアウト	만든 후 체크아웃
+Create and Checkout	Criar e fazer checkout	Crear y hacer checkout	Créer et extraire	Erstellen und auschecken	Создать и переключиться	创建并检出	作成してチェックアウト	만들고 체크아웃
+A branch with this name already exists.	Já existe uma branch com esse nome.	Ya existe una rama con ese nombre.	Une branche porte déjà ce nom.	Ein Branch mit diesem Namen existiert bereits.	Ветка с таким именем уже существует.	已存在同名分支。	この名前のブランチは既に存在します。	같은 이름의 브랜치가 이미 있습니다.
+This is not a valid branch name.	Este não é um nome de branch válido.	Este no es un nombre de rama válido.	Ce nom de branche n'est pas valide.	Dies ist kein gültiger Branch-Name.	Недопустимое имя ветки.	这不是有效的分支名称。	有効なブランチ名ではありません。	올바른 브랜치 이름이 아닙니다.
+Create	Criar	Crear	Créer	Erstellen	Создать	创建	作成	만들기
