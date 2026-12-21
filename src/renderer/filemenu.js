@@ -38,7 +38,7 @@ $('#detail-left').addEventListener('contextmenu', async (e) => {
   const { clientX: x, clientY: y } = e;
   const hash = state.sel.type === 'commit' ? state.sel.hash : null;
   const inCommit = (area === 'commit' || area === 'tree') && !!hash;
-  const [vscode, exists] = await Promise.all([hasVsCode(), window.api.fileExists(state.repo, path)]);
+  const [vscode, exists, apps] = await Promise.all([hasVsCode(), window.api.fileExists(state.repo, path), window.api.openWithApps().catch(() => [])]);
   const sides = diffSides(area, path, hash);
   const side = inCommit ? { rev: hash, path } : { work: true, path };
   const full = state.repo.replace(/[\\/]+$/, '') + '/' + path;
@@ -50,7 +50,11 @@ $('#detail-left').addEventListener('contextmenu', async (e) => {
     area === 'unstaged' && { label: 'Discard changes…', action: () => discardPaths(picked('unstaged')) },
     (area === 'unstaged' || area === 'staged') && '-',
     { label: 'Open', disabled: !exists, action: () => window.api.openFile(state.repo, path).then(fileOpResult) },
-    { label: 'Open With…', disabled: !exists, action: () => window.api.openFileWith(state.repo, path).then(fileOpResult) },
+    { label: 'Open With', disabled: !exists, sub: [
+      ...apps.map((name) => ({ label: name, action: () => window.api.openFileWithApp(state.repo, path, name).then(fileOpResult) })),
+      ...(apps.length ? ['-'] : []),
+      { label: 'Choose App…', action: () => window.api.openFileWith(state.repo, path).then(fileOpResult) },
+    ] },
     vscode && sides && { label: 'Diff in VS Code', action: () => window.api.diffInVsCode(state.repo, sides[0], sides[1]).then(fileOpResult) },
     { label: fileManagerLabel(), disabled: !exists, action: () => window.api.reveal(full) },
     inCommit && { label: 'Reset File To', sub: [

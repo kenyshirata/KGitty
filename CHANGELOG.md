@@ -1,4 +1,6 @@
 # Changelog
+## 0.2.37 — 2026-12-21
+- Open With in the file right-click menu is now a submenu listing the editors found on the machine (VS Code, Cursor, Notepad++, Sublime Text, Xcode, JetBrains IDEs, TextEdit...), ending with Choose App...
 ## 0.2.36 — 2026-12-21
 - File right-click menu redone: Open, Open With, Diff in VS Code, Show in File Explorer, Reset File To (state at / before a commit), Blame/Timeline, History, Show in File Tree, Save as, Copy Path and Copy Full Path. Files in Unstaged and Staged also get Stage, Unstage and Discard changes.
 - macOS: the menus are in the system menu bar and the window buttons no longer cover the top bar.

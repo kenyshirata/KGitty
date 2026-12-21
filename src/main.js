@@ -402,7 +402,41 @@ ipcMain.handle('open-file-with', async (e, repo, rel) => {
     return launch(mac ? 'open' : r.filePaths[0], mac ? ['-a', r.filePaths[0], file] : [file], path.dirname(file));
   } catch (err) { return err.message; }
 });
-// One side of a diff: a git object ({ rev, path }, rev being HEAD, a commit, its parent or an index stage :0-:3) or the working file ({ work: true, path }).
+// Editors and viewers found on this machine, for the "Open With" submenu: { name, exe, app } (app = a macOS bundle).
+async function openWithApps() {
+  const list = [];
+  const add = (name, p, app) => { if (p && fs.existsSync(p) && !list.some((x) => x.name === name)) list.push({ name, exe: p, app: !!app }); };
+  const env = process.env;
+  if (process.platform === 'win32') {
+    const pf = [env.ProgramFiles, env['ProgramFiles(x86)']].filter(Boolean);
+    const local = path.join(env.LOCALAPPDATA || '', 'Programs');
+    add('Visual Studio Code', await findVsCode());
+    add('Cursor', path.join(local, 'cursor', 'Cursor.exe'));
+    add('Windsurf', path.join(local, 'Windsurf', 'Windsurf.exe'));
+    for (const d of pf) add('Notepad++', path.join(d, 'Notepad++', 'notepad++.exe'));
+    for (const d of pf) add('Sublime Text', path.join(d, 'Sublime Text', 'sublime_text.exe'));
+    add('Notepad', path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'notepad.exe'));
+  } else if (process.platform === 'darwin') {
+    const dirs = ['/Applications', path.join(os.homedir(), 'Applications'), '/System/Applications', '/Applications/Utilities'];
+    const names = ['Visual Studio Code', 'Cursor', 'Windsurf', 'Zed', 'Sublime Text', 'Xcode', 'WebStorm', 'IntelliJ IDEA', 'IntelliJ IDEA CE', 'PyCharm', 'PyCharm CE', 'Rider', 'GoLand', 'PhpStorm', 'Android Studio', 'BBEdit', 'CotEditor', 'Nova', 'TextMate', 'MacVim', 'Typora', 'TextEdit', 'Preview'];
+    for (const n of names) for (const d of dirs) add(n, path.join(d, n + '.app'), true);
+  } else {
+    const dirs = (env.PATH || '').split(path.delimiter);
+    const cmds = [['Visual Studio Code', 'code'], ['Cursor', 'cursor'], ['Sublime Text', 'subl'], ['Kate', 'kate'], ['gedit', 'gedit'], ['Xed', 'xed'], ['Mousepad', 'mousepad'], ['Pluma', 'pluma']];
+    for (const [n, c] of cmds) for (const d of dirs) add(n, path.join(d, c));
+  }
+  return list;
+}
+ipcMain.handle('open-with-apps', async () => (await openWithApps()).map((a) => a.name));
+ipcMain.handle('open-file-with-app', async (_e, repo, rel, name) => {
+  try {
+    if (!safeRel(rel)) return 'Invalid path.';
+    const file = repoPath(repo, rel);
+    const a = (await openWithApps()).find((x) => x.name === name);
+    if (!a) return 'That program was not found.';
+    return a.app ? launch('open', ['-a', a.exe, file], path.dirname(file)) : launch(a.exe, [file], path.dirname(file));
+  } catch (err) { return err.message; }
+});// One side of a diff: a git object ({ rev, path }, rev being HEAD, a commit, its parent or an index stage :0-:3) or the working file ({ work: true, path }).
 const REV_OK = /^(?:(?:HEAD|[0-9a-f]{7,40})\^?|:[0-3])$/;
 function sideBuffer(repo, s) {
   return new Promise((resolve) => {

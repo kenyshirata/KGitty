@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld('api', {
   setAuthOpts: (o) => ipcRenderer.invoke('set-auth-opts', o),
   fileExists: (repo, rel) => ipcRenderer.invoke('file-exists', repo, rel),
   openFile: (repo, rel) => ipcRenderer.invoke('open-file', repo, rel),
+  openWithApps: () => ipcRenderer.invoke('open-with-apps'),
+  openFileWithApp: (repo, rel, name) => ipcRenderer.invoke('open-file-with-app', repo, rel, name),
   openFileWith: (repo, rel) => ipcRenderer.invoke('open-file-with', repo, rel),
   diffInVsCode: (repo, left, right) => ipcRenderer.invoke('diff-in-vscode', repo, left, right),
   saveFileAs: (repo, side) => ipcRenderer.invoke('save-file-as', repo, side),
