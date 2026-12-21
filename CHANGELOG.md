@@ -1,4 +1,8 @@
 # Changelog
+## 0.2.35 — 2026-12-21
+- Fast-forward other branches: right-click a local branch that is only behind its upstream and choose Fast-forward, or Fast-forward all branches. No checkout is needed and history is never rewritten.
+- Conflicts now open in KGitty's own editor by default, even if Git has a merge.tool configured (common on macOS). The Merge tool button of the banner is now Resolve. Preferences has a new option to use the external tool instead.
+- README: how to run and build the .dmg on macOS.
 ## 0.2.34 — 2026-12-21
 - Fixed: switching tabs while a refresh was running could show the previous tab's branches, history and changes in the new tab.
 - Automatic fetch also runs when you open a tab or return to the window (at most once a minute per repository), so the pull/push counters stay current.

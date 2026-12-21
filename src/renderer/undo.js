@@ -3,7 +3,7 @@
 // work are captured (branch tips, HEAD, `git stash create` for the working copy, existing stashes); undoing
 // restores that snapshot. Untracked files are not part of the snapshot.
 
-const UNDOABLE = /^(Reset|Discard|Merge|Pull|Cherry-pick|Revert|Rebase onto|Interactive rebase|Delete branch|Delete branches|Drop stash|Amend commit)/;
+const UNDOABLE = /^(Reset|Discard|Merge|Pull|Fast-forward|Cherry-pick|Revert|Rebase onto|Interactive rebase|Delete branch|Delete branches|Drop stash|Amend commit)/;
 const UNDO_LIMIT = 20;
 
 async function captureUndo(label) {

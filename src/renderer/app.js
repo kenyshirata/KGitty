@@ -1432,6 +1432,20 @@ async function changeTracking(b) {
   run('Change tracking reference', () => git(ref ? ['branch', `--set-upstream-to=${ref}`, b.name] : ['branch', '--unset-upstream', b.name]));
 }
 
+// Fast-forward: moves a local branch that is only behind its upstream (as of the last fetch) up to it, without
+// checking it out. `git fetch . remote/x:x` refuses anything that is not a fast-forward, so history is never lost.
+const canFastForward = (b) => !b.current && !!b.upstream && /behind/.test(b.track || '') && !/ahead/.test(b.track || '');
+function fastForward(list) {
+  return run('Fast-forward', async () => {
+    const failed = [];
+    for (const b of list) {
+      try { await git(['fetch', '.', `refs/remotes/${b.upstream}:refs/heads/${b.name}`]); }
+      catch (e) { failed.push(`${b.name}: ${e.message.split('\n')[0]}`); }
+    }
+    if (failed.length) throw new Error(failed.join('\n'));
+  });
+}
+
 const deleteBranch = async (name) => { if (await confirm2('Delete branch', `Delete branch ${name}?`, true)) run('Delete branch', () => git(['branch', '-D', name])); };
 const newTagAt = async (hash) => { const n = await prompt2('New tag', 'Tag name'); if (n) run('Tag', () => git(['tag', n, hash])); };
 
@@ -1446,9 +1460,13 @@ function branchMenu(e, el) {
     const cur = name === state.head;
     const b = state.branches.find((x) => x.name === name);
     const remote = branchRemote(b);
+    const ffAll = state.branches.filter(canFastForward);
     ctxMenu(e.clientX, e.clientY, [
       !cur && { label: 'Checkout…', action: () => checkout(name) },
       !cur && '-',
+      canFastForward(b) && { label: `Fast-forward to '${b.upstream}'`, action: () => fastForward([b]) },
+      ffAll.length > 1 && { label: `Fast-forward all branches (${ffAll.length})`, action: () => fastForward(ffAll) },
+      (canFastForward(b) || ffAll.length > 1) && '-',
       { label: `Push to '${remote}'…`, action: () => pushBranch(b, false) },
       { label: `Push and Create Pull Request on '${remote}'`, action: () => pushBranch(b, true) },
       cur && { label: 'Force push (with lease)', action: () => forcePush() },

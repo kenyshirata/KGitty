@@ -54,6 +54,32 @@ npm run pack   # unpacked app only, in dist/win-unpacked
 ```
 
 The installer is not code-signed, so Windows SmartScreen may warn on first run.
+## Running and building on macOS
+Build the `.dmg` on a Mac: electron-builder cannot produce one from Windows or Linux. The project has no macOS-specific configuration, so electron-builder's defaults apply (the icon is made from `build/icon.png`, 512×512).
+**Requirements**
+- Xcode Command Line Tools, which also provide `git`: `xcode-select --install` (or `brew install git`)
+- Node.js 22.12 or newer, for example `brew install node`
+- [Git LFS](https://git-lfs.com) is optional: `brew install git-lfs`
+**Run from source**
+```bash
+npm install
+npm start                  # opens KGitty
+npm start -- path/to/repo  # opens a repository straight away
+```
+**Build the `.dmg`**
+```bash
+npm install
+npx electron-builder --mac dmg --publish never
+```
+The `.dmg` is written to `dist/`, named after the version and the architecture of the Mac that built it. To choose the architecture, add `--arm64`, `--x64` or `--universal`. `npx electron-builder --mac dir --publish never` only produces the unpacked `dist/mac*/KGitty.app`, which is quicker when you just want to try the build.
+**First launch of an unsigned build**
+The app is not code-signed or notarized, so macOS Gatekeeper blocks it ("KGitty is damaged" or "cannot be opened"). Drag it to Applications, then either right-click it and choose *Open*, or remove the quarantine flag:
+```bash
+xattr -dr com.apple.quarantine /Applications/KGitty.app
+```
+**Notes for macOS**
+- Conflicts open in KGitty's own editor. To hand them to an external tool such as `opendiff` or VS Code, pick it in Preferences and tick *Open conflicts in the tool above*.
+- The release workflow and automatic updates cover only the Windows installer. On macOS, update by pulling the repository and building again.
 
 ## Releases and automatic updates
 

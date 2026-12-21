@@ -159,6 +159,7 @@ async function prefsDialog(tab) {
       <div class="pf-sec"><div class="sb-head">Merge tool</div>
         <div class="pf-two"><div class="field"><label>Tool for resolving conflicts</label><select id="pf-mt">${MERGE_TOOLS.map(([v, l]) => `<option value="${v}" ${v === mt ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
         <div class="field"><label>Executable (optional)</label><input type="text" id="pf-mtpath" value="${esc(mtPath)}" placeholder="full path if the tool is not on PATH"></div></div>
+        <label class="cl-opt"><input type="checkbox" id="go-externalMergeTool" ${go.externalMergeTool ? 'checked' : ''}> Open conflicts in the tool above instead of the KGitty editor</label>
         <div class="field"><label>Custom command</label><input type="text" id="pf-mtcmd" value="${esc(mtCmd)}" placeholder='"C:/tools/merge.exe" "$LOCAL" "$BASE" "$REMOTE" -o "$MERGED"'></div>
         <p class="hint">Used by the Merge tool button on a conflicted file. The custom command may use $LOCAL, $BASE, $REMOTE and $MERGED.</p>
       </div>
@@ -268,7 +269,7 @@ async function prefsDialog(tab) {
       setSbLayout(sbl);
       setGitOpts({
         sourceDir: $('#go-sourceDir').value.trim(),
-        ...Object.fromEntries(['autoFetch', 'fetchTags', 'tabDirty', 'submodulesOnCheckout', 'pushOnCommit', 'compactLabels', 'liveOutput'].map((k) => [k, $('#go-' + k).checked])),
+        ...Object.fromEntries(['autoFetch', 'fetchTags', 'tabDirty', 'submodulesOnCheckout', 'pushOnCommit', 'compactLabels', 'liveOutput', 'externalMergeTool'].map((k) => [k, $('#go-' + k).checked])),
         branchSpace: $('#go-branchSpace').value,
       });
       gcmWindow = $('#pf-gcm').checked;

@@ -13,6 +13,7 @@ const GIT_OPTS_DEFAULT = {
   compactLabels: true,
   sourceDir: '',
   liveOutput: false,
+  externalMergeTool: false, // conflict buttons open the external merge tool instead of KGitty's own editor
 };
 const AUTO_FETCH_MS = 10 * 60 * 1000;
 // Opening a tab or coming back to the window fetches if the last fetch is older than this.

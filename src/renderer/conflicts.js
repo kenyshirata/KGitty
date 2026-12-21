@@ -36,7 +36,7 @@ function opBanner() {
   if (!state.op) return '';
   const o = OPS[state.op];
   return `<div class="banner"><div><b>${o.label} in progress</b><br><small>${conflicts ? `${conflicts} file(s) with conflicts` : 'All conflicts resolved'}</small></div>
-    <div class="bbtns"><button data-act="op-continue" class="primary" ${conflicts ? 'disabled' : ''}>Continue</button>${conflicts ? '<button data-act="op-tool" title="Open the conflicted files in your external merge tool">Merge tool</button>' : ''}${o.skip ? '<button data-act="op-skip">Skip</button>' : ''}<button data-act="op-abort" class="danger">Abort</button></div></div>`;
+    <div class="bbtns"><button data-act="op-continue" class="primary" ${conflicts ? 'disabled' : ''}>Continue</button>${conflicts ? (gitOpts().externalMergeTool ? '<button data-act="op-tool" title="Open the conflicted files in your external merge tool">Merge tool</button>' : '<button data-act="op-tool" title="Open the first conflicted file in the KGitty editor">Resolve</button>') : ''}${o.skip ? '<button data-act="op-skip">Skip</button>' : ''}<button data-act="op-abort" class="danger">Abort</button></div></div>`;
 }
 
 async function opAction(kind) {
@@ -224,7 +224,7 @@ function renderConflict() {
     </div>`;
   }).join('');
   right.innerHTML = `<div class="diff-title"><span class="ctitle">${conflictTitleHtml(c)}</span>
-    <span class="seg"><button data-cact="tool" title="Open in your external merge tool">Merge tool</button><button data-cact="ours">Take ours</button><button data-cact="theirs">Take theirs</button><button data-cact="delete">Delete file</button>${hasMarkers ? '' : '<button data-cact="add" class="primary">Mark resolved</button>'}</span></div>` +
+    <span class="seg">${gitOpts().externalMergeTool ? '<button data-cact="tool" title="Open in your external merge tool">Merge tool</button>' : ''}<button data-cact="ours">Take ours</button><button data-cact="theirs">Take theirs</button><button data-cact="delete">Delete file</button>${hasMarkers ? '' : '<button data-cact="add" class="primary">Mark resolved</button>'}</span></div>` +
     (hasMarkers ? `<div class="cbar">${conflictBarHtml(c)}</div>` : '') +
     `<div class="conflict">${body || '<div class="empty">This file cannot be shown as text (deleted, binary or one-sided change). Use the buttons above.</div>'}</div>`;
   right.scrollTop = keepScroll;
@@ -330,10 +330,21 @@ $('#detail-right').addEventListener('input', (e) => {
 });
 
 /* ---------- external merge tool ---------- */
+// By default conflicts are resolved in KGitty's own editor, whatever merge.tool says in the Git configuration
+// (Preferences › Git › "Open conflicts in the tool above" switches to the external tool).
+function openBuiltinConflict(paths) {
+  const path = (paths && paths[0]) || (state.status.find((f) => f.conflict) || {}).path;
+  if (!path) return;
+  state.file = { path, area: 'conflict' };
+  if (state.sel.type !== 'wc') { state.sel = { type: 'wc' }; renderList(); return renderDetail(); }
+  document.querySelectorAll('#detail-left .frow').forEach((r) => r.classList.toggle('sel', r.dataset.area === 'conflict' && r.dataset.path === path));
+  return showFileDiff();
+}
 
 // Hands conflicted files to the merge tool chosen in Preferences (`git mergetool`). Git marks a file as
 // resolved when the tool reports success.
 async function openMergeTool(paths) {
+  if (!gitOpts().externalMergeTool) return openBuiltinConflict(paths);
   const tool = (await window.api.git(state.repo, ['config', '--get', 'merge.tool'])).stdout.trim();
   if (!tool) {
     const v = await modal({ title: 'No merge tool configured', body: '<p>Choose a merge tool (VS Code, Beyond Compare, KDiff3, Meld, …) in Preferences first.</p>',
