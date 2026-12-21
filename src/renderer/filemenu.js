@@ -6,6 +6,9 @@ let vsCodeFound = null;
 const hasVsCode = () => (vsCodeFound = vsCodeFound || window.api.openWithOptions(state.repo).then((o) => !!o.vscode).catch(() => false));
 const isWin = () => window.api.platform === 'win32';
 const fileManagerLabel = () => (window.api.platform === 'darwin' ? 'Show in Finder' : isWin() ? 'Show in File Explorer' : 'Show in File Manager');
+// The last two programs chosen in Open With, newest first.
+const recentOpenWith = () => { try { const v = JSON.parse(localStorage.getItem('openWithRecent')); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 2) : []; } catch { return []; } };
+const rememberOpenWith = (name) => { try { localStorage.setItem('openWithRecent', JSON.stringify([name, ...recentOpenWith().filter((x) => x !== name)].slice(0, 2))); } catch { /* ignore */ } };
 const fileOpResult = (err) => { if (err) setStatus(err, true); };
 
 // The two sides of the diff for a row, or null when the area has no meaningful diff.
@@ -41,6 +44,10 @@ $('#detail-left').addEventListener('contextmenu', async (e) => {
   const [vscode, exists, apps] = await Promise.all([hasVsCode(), window.api.fileExists(state.repo, path), window.api.openWithApps().catch(() => [])]);
   const sides = diffSides(area, path, hash);
   const side = inCommit ? { rev: hash, path } : { work: true, path };
+  // The two programs used most recently with Open With come first, then the others found on the machine.
+  const recentApps = recentOpenWith().filter((n) => apps.includes(n));
+  const others = apps.filter((n) => !recentApps.includes(n));
+  const appItem = (name) => ({ label: name, action: () => { rememberOpenWith(name); return window.api.openFileWithApp(state.repo, path, name).then(fileOpResult); } });
   const full = state.repo.replace(/[\\/]+$/, '') + '/' + path;
   // Stage / Unstage / Discard act on every picked file when the clicked one is among them, else on the clicked one.
   const picked = (a) => { const p = pickedPaths(a); return p.includes(path) ? p : [path]; };
@@ -51,7 +58,9 @@ $('#detail-left').addEventListener('contextmenu', async (e) => {
     (area === 'unstaged' || area === 'staged') && '-',
     { label: 'Open', disabled: !exists, action: () => window.api.openFile(state.repo, path).then(fileOpResult) },
     { label: 'Open With', disabled: !exists, sub: [
-      ...apps.map((name) => ({ label: name, action: () => window.api.openFileWithApp(state.repo, path, name).then(fileOpResult) })),
+      ...recentApps.map(appItem),
+      ...(recentApps.length && others.length ? ['-'] : []),
+      ...others.map(appItem),
       ...(apps.length ? ['-'] : []),
       { label: 'Choose App…', action: () => window.api.openFileWith(state.repo, path).then(fileOpResult) },
     ] },

@@ -411,6 +411,8 @@ async function openWithApps() {
     const pf = [env.ProgramFiles, env['ProgramFiles(x86)']].filter(Boolean);
     const local = path.join(env.LOCALAPPDATA || '', 'Programs');
     add('Visual Studio Code', await findVsCode());
+    add('Kiro', path.join(local, 'Kiro', 'Kiro.exe'));
+    for (const d of pf) add('Kiro', path.join(d, 'Kiro', 'Kiro.exe'));
     add('Cursor', path.join(local, 'cursor', 'Cursor.exe'));
     add('Windsurf', path.join(local, 'Windsurf', 'Windsurf.exe'));
     for (const d of pf) add('Notepad++', path.join(d, 'Notepad++', 'notepad++.exe'));
@@ -418,11 +420,11 @@ async function openWithApps() {
     add('Notepad', path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'notepad.exe'));
   } else if (process.platform === 'darwin') {
     const dirs = ['/Applications', path.join(os.homedir(), 'Applications'), '/System/Applications', '/Applications/Utilities'];
-    const names = ['Visual Studio Code', 'Cursor', 'Windsurf', 'Zed', 'Sublime Text', 'Xcode', 'WebStorm', 'IntelliJ IDEA', 'IntelliJ IDEA CE', 'PyCharm', 'PyCharm CE', 'Rider', 'GoLand', 'PhpStorm', 'Android Studio', 'BBEdit', 'CotEditor', 'Nova', 'TextMate', 'MacVim', 'Typora', 'TextEdit', 'Preview'];
+    const names = ['Visual Studio Code', 'Kiro', 'Cursor', 'Windsurf', 'Zed', 'Sublime Text', 'Xcode', 'WebStorm', 'IntelliJ IDEA', 'IntelliJ IDEA CE', 'PyCharm', 'PyCharm CE', 'Rider', 'GoLand', 'PhpStorm', 'Android Studio', 'BBEdit', 'CotEditor', 'Nova', 'TextMate', 'MacVim', 'Typora', 'TextEdit', 'Preview'];
     for (const n of names) for (const d of dirs) add(n, path.join(d, n + '.app'), true);
   } else {
     const dirs = (env.PATH || '').split(path.delimiter);
-    const cmds = [['Visual Studio Code', 'code'], ['Cursor', 'cursor'], ['Sublime Text', 'subl'], ['Kate', 'kate'], ['gedit', 'gedit'], ['Xed', 'xed'], ['Mousepad', 'mousepad'], ['Pluma', 'pluma']];
+    const cmds = [['Visual Studio Code', 'code'], ['Kiro', 'kiro'], ['Cursor', 'cursor'], ['Sublime Text', 'subl'], ['Kate', 'kate'], ['gedit', 'gedit'], ['Xed', 'xed'], ['Mousepad', 'mousepad'], ['Pluma', 'pluma']];
     for (const [n, c] of cmds) for (const d of dirs) add(n, path.join(d, c));
   }
   return list;

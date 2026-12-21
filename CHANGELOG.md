@@ -1,4 +1,6 @@
 # Changelog
+## 0.2.39 — 2026-12-21
+- Open With lists Kiro among the editors and shows the two programs used most recently at the top.
 ## 0.2.38 — 2026-12-21
 - The release now carries the macOS disk images for both Apple Silicon (arm64) and Intel (x64); 0.2.37 only had arm64.
 ## 0.2.37 — 2026-12-21
