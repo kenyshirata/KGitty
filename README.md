@@ -69,9 +69,9 @@ npm start -- path/to/repo  # opens a repository straight away
 **Build the `.dmg`**
 ```bash
 npm install
-npx electron-builder --mac dmg --publish never
+npx electron-builder --mac dmg --arm64 --x64 --publish never
 ```
-The `.dmg` files are written to `dist/` as `KGitty-<version>-mac-arm64.dmg` and `KGitty-<version>-mac-x64.dmg`. To build only the architecture of your Mac, add `--arm64` or `--x64`. `npx electron-builder --mac dir --publish never` only produces the unpacked `dist/mac*/KGitty.app`, which is quicker when you just want to try the build.
+The `.dmg` files are written to `dist/` as `KGitty-<version>-mac-arm64.dmg` and `KGitty-<version>-mac-x64.dmg`. Without `--arm64` and `--x64` only the architecture of your Mac is built. `npx electron-builder --mac dir --publish never` only produces the unpacked `dist/mac*/KGitty.app`, which is quicker when you just want to try the build.
 **First launch of an unsigned build**
 The app is not code-signed or notarized, so macOS Gatekeeper blocks it ("KGitty is damaged" or "cannot be opened"). Drag it to Applications, then either right-click it and choose *Open*, or remove the quarantine flag:
 ```bash

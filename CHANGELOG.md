@@ -1,4 +1,6 @@
 # Changelog
+## 0.2.38 — 2026-12-21
+- The release now carries the macOS disk images for both Apple Silicon (arm64) and Intel (x64); 0.2.37 only had arm64.
 ## 0.2.37 — 2026-12-21
 - Open With in the file right-click menu is now a submenu listing the editors found on the machine (VS Code, Cursor, Notepad++, Sublime Text, Xcode, JetBrains IDEs, TextEdit...), ending with Choose App...
 ## 0.2.36 — 2026-12-21
