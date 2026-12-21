@@ -3,8 +3,8 @@
 
 const samePath = (a, b) => !!a && !!b && a.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase() === b.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase();
 
-async function loadWorktrees() {
-  const r = await window.api.git(state.repo, ['worktree', 'list', '--porcelain']);
+async function loadWorktrees(s = state) {
+  const r = await window.api.git(s.repo, ['worktree', 'list', '--porcelain']);
   const list = [];
   for (const block of r.stdout.split(/\n\s*\n/)) {
     const wt = {};
@@ -21,8 +21,8 @@ async function loadWorktrees() {
     }
     if (wt.path) list.push(wt);
   }
-  list.forEach((w, i) => { w.main = i === 0; w.current = samePath(w.path, state.repo); });
-  state.worktrees = list;
+  list.forEach((w, i) => { w.main = i === 0; w.current = samePath(w.path, s.repo); });
+  s.worktrees = list;
 }
 
 function worktreeSection() {

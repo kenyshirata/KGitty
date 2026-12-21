@@ -1,4 +1,8 @@
 # Changelog
+## 0.2.34 — 2026-12-21
+- Fixed: switching tabs while a refresh was running could show the previous tab's branches, history and changes in the new tab.
+- Automatic fetch also runs when you open a tab or return to the window (at most once a minute per repository), so the pull/push counters stay current.
+- A failed automatic fetch (offline, sign-in needed) is retried after a minute instead of ten.
 
 ## 0.2.33 — 2026-12-03
 - Create Branch dialog: shows where the branch starts, validates the name (existing or invalid names are refused), '/' creates folders and "Check out after create" is remembered.

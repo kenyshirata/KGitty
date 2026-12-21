@@ -4,15 +4,15 @@
 
 const FLOW_TYPES = ['feature', 'release', 'hotfix'];
 
-async function loadFlow() {
-  const r = await window.api.git(state.repo, ['config', '--get-regexp', '^gitflow\\.']);
+async function loadFlow(s = state) {
+  const r = await window.api.git(s.repo, ['config', '--get-regexp', '^gitflow\\.']);
   const c = {};
   for (const l of r.stdout.split('\n').filter(Boolean)) {
     const i = l.indexOf(' ');
     c[l.slice(0, i)] = l.slice(i + 1);
   }
   const main = c['gitflow.branch.master'], develop = c['gitflow.branch.develop'];
-  state.flow = main && develop
+  s.flow = main && develop
     ? { init: true, main, develop, prefix: { feature: c['gitflow.prefix.feature'] || 'feature/', release: c['gitflow.prefix.release'] || 'release/', hotfix: c['gitflow.prefix.hotfix'] || 'hotfix/' }, tagPrefix: c['gitflow.prefix.versiontag'] || '' }
     : { init: false };
 }

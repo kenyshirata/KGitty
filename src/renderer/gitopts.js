@@ -15,6 +15,8 @@ const GIT_OPTS_DEFAULT = {
   liveOutput: false,
 };
 const AUTO_FETCH_MS = 10 * 60 * 1000;
+// Opening a tab or coming back to the window fetches if the last fetch is older than this.
+const FOCUS_FETCH_MS = 60 * 1000;
 
 function gitOpts() {
   try { return { ...GIT_OPTS_DEFAULT, ...JSON.parse(localStorage.getItem('gitOpts') || '{}') }; } catch { return { ...GIT_OPTS_DEFAULT }; }
@@ -42,16 +44,21 @@ async function afterCheckout() {
 
 const lastFetch = new Map(); // repo -> time of the last fetch (manual or automatic)
 
-async function autoFetchTick() {
+async function autoFetchTick(minAge = AUTO_FETCH_MS) {
   if (!gitOpts().autoFetch || !state.repo || state.busy || document.hidden) return;
   const repo = state.repo;
-  if (Date.now() - (lastFetch.get(repo) || 0) < AUTO_FETCH_MS) return;
-  lastFetch.set(repo, Date.now());
+  if (Date.now() - (lastFetch.get(repo) || 0) < minAge) return;
+  const before = lastFetch.get(repo);
+  lastFetch.set(repo, Date.now()); // marked first so a slow fetch is not started twice
   const r = await window.api.gitQuiet(repo, fetchArgs());
-  if (r.code !== 0) return; // offline or needs a sign-in: try again at the next interval, silently
+  if (r.code !== 0) { // offline or needs a sign-in: try again at the next tick (1 min), silently
+    if (before === undefined) lastFetch.delete(repo); else lastFetch.set(repo, before);
+    return;
+  }
   if (state.repo === repo && !state.busy) refresh();
 }
-setInterval(autoFetchTick, 60 * 1000);
+setInterval(() => autoFetchTick(), 60 * 1000);
+window.addEventListener('focus', () => setTimeout(() => autoFetchTick(FOCUS_FETCH_MS), 500));
 setTimeout(autoFetchTick, 15 * 1000);
 
 /* ---------- uncommitted-changes dot on tabs ---------- */

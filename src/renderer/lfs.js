@@ -9,21 +9,21 @@ async function lfsAvailable() {
   return lfsInstalled;
 }
 
-async function loadLfs() {
-  const [available, ga] = await Promise.all([lfsAvailable(), window.api.readFile(state.repo, '.gitattributes')]);
+async function loadLfs(s = state) {
+  const [available, ga] = await Promise.all([lfsAvailable(), window.api.readFile(s.repo, '.gitattributes')]);
   const patterns = ga.ok
     ? ga.text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && /\bfilter=lfs\b/.test(l)).map((l) => l.split(/\s+/)[0])
     : [];
-  state.lfs = { available, patterns };
+  s.lfs = { available, patterns };
 }
 
 // Flags changed files that Git LFS manages (filter=lfs) so the file lists can show a badge.
-async function markLfsFiles(files) {
+async function markLfsFiles(files, s = state) {
   if (!files.length) return;
-  const ga = await window.api.readFile(state.repo, '.gitattributes');
+  const ga = await window.api.readFile(s.repo, '.gitattributes');
   if (!ga.ok || !/filter=lfs/.test(ga.text)) return;
   const byPath = new Map(files.map((f) => [f.path, f]));
-  const r = await window.api.git(state.repo, ['check-attr', '-z', 'filter', '--', ...files.slice(0, 500).map((f) => f.path)]);
+  const r = await window.api.git(s.repo, ['check-attr', '-z', 'filter', '--', ...files.slice(0, 500).map((f) => f.path)]);
   const parts = r.stdout.split('\0');
   for (let i = 0; i + 2 < parts.length; i += 3) if (parts[i + 2] === 'lfs' && byPath.has(parts[i])) byPath.get(parts[i]).lfs = true;
 }

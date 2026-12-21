@@ -1,13 +1,13 @@
 'use strict';
 // Git submodules: list them in the sidebar, add / initialise / update / sync / remove, and open one as its own tab.
 
-async function loadSubmodules() {
+async function loadSubmodules(s = state) {
   // `git submodule status` is slow on Windows (about a second), so skip it for repositories without a .gitmodules file.
-  const gm = await window.api.readFile(state.repo, '.gitmodules');
-  if (!gm.ok) { state.submodules = []; return; }
+  const gm = await window.api.readFile(s.repo, '.gitmodules');
+  if (!gm.ok) { s.submodules = []; return; }
   const [status, cfg] = await Promise.all([
-    window.api.git(state.repo, ['submodule', 'status']),
-    window.api.git(state.repo, ['config', '-f', '.gitmodules', '--get-regexp', '^submodule\\..*\\.(path|url|branch)$']),
+    window.api.git(s.repo, ['submodule', 'status']),
+    window.api.git(s.repo, ['config', '-f', '.gitmodules', '--get-regexp', '^submodule\\..*\\.(path|url|branch)$']),
   ]);
   const byPath = {};
   const names = {};
@@ -17,7 +17,7 @@ async function loadSubmodules() {
     (names[m[1]] = names[m[1]] || {})[m[2]] = m[3];
   }
   Object.entries(names).forEach(([name, v]) => { if (v.path) byPath[v.path] = { name, ...v }; });
-  state.submodules = status.stdout.split('\n').filter(Boolean).map((l) => {
+  s.submodules = status.stdout.split('\n').filter(Boolean).map((l) => {
     const m = /^([ +\-U])([0-9a-f]+) (.+?)(?: \((.*)\))?$/.exec(l);
     if (!m) return null;
     const [, flag, sha, path, desc] = m;

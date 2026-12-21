@@ -8,11 +8,11 @@ const OPS = {
   revert: { label: 'Revert', cont: ['-c', 'core.editor=true', 'revert', '--continue'], abort: ['revert', '--abort'] },
 };
 
-async function detectOperation() {
-  for (const dir of ['rebase-merge', 'rebase-apply']) if (await window.api.gitPathExists(state.repo, dir)) return 'rebase';
+async function detectOperation(s = state) {
+  for (const dir of ['rebase-merge', 'rebase-apply']) if (await window.api.gitPathExists(s.repo, dir)) return 'rebase';
   const heads = { merge: 'MERGE_HEAD', 'cherry-pick': 'CHERRY_PICK_HEAD', revert: 'REVERT_HEAD' };
   for (const [op, ref] of Object.entries(heads)) {
-    const r = await window.api.git(state.repo, ['rev-parse', '-q', '--verify', ref]);
+    const r = await window.api.git(s.repo, ['rev-parse', '-q', '--verify', ref]);
     if (r.code === 0) return op;
   }
   return null;

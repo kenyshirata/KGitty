@@ -68,6 +68,7 @@ async function activate(i) {
   syncBusyUi();
   // A tab with a running operation is refreshed when that operation ends, so git is not asked while it holds its locks.
   if (!t.op) await refresh();
+  autoFetchTick(FOCUS_FETCH_MS);
 }
 
 function closeTab(i) {
@@ -343,12 +344,17 @@ function hideLoading() {
 async function refresh() {
   if (!state.repo) return;
   showLoading(!state.commits.length);
-  // The user may switch tabs (or open the repository manager) while this runs; then the results and any error
-  // belong to a repository that is no longer shown, so they are dropped.
+  // The user may switch tabs (or open the repository manager) while this runs. The loaders therefore fill a scratch
+  // object, never the shared state, and the result is applied only if the same tab is still shown; otherwise it is
+  // dropped, so one tab's data can never leak into another tab.
   const repo = state.repo;
+  const tab = tabs[active];
+  const shown = () => state.repo === repo && tabs[active] === tab;
+  const s = { repo };
   try {
-    await Promise.all([loadRefs(), loadLog(), loadStatus(), loadSubmodules(), loadWorktrees(), loadLfs(), loadFlow()]);
-    if (state.repo !== repo) return;
+    await Promise.all([loadRefs(s), loadLog(s), loadStatus(s), loadSubmodules(s), loadWorktrees(s), loadLfs(s), loadFlow(s)]);
+    if (!shown()) return;
+    for (const k of ['branches', 'remotes', 'tags', 'stashes', 'head', 'headHash', 'commits', 'graph', 'graphW', 'status', 'op', 'submodules', 'worktrees', 'lfs', 'flow']) state[k] = s[k];
     renderSidebar();
     renderList();
     renderDetail();
@@ -357,55 +363,55 @@ async function refresh() {
     updateSyncBadges();
     $('#repo-title .rt-branch-name').textContent = state.head || (state.headHash ? state.headHash.slice(0, 7) + ' (detached)' : '');
   } catch (e) {
-    if (state.repo === repo) { setStatus(e.message.split('\n')[0], true); renderSidebar(); renderList(); }
+    if (shown()) { setStatus(e.message.split('\n')[0], true); renderSidebar(); renderList(); }
   } finally {
     hideLoading();
   }
 }
 
-async function loadRefs() {
+async function loadRefs(s = state) {
   const out = await git(['for-each-ref', '--format=%(refname)%09%(objectname)%09%(HEAD)%09%(upstream:short)%09%(upstream:track)', 'refs/heads', 'refs/remotes', 'refs/tags']);
-  state.branches = []; state.remotes = []; state.tags = [];
+  s.branches = []; s.remotes = []; s.tags = [];
   for (const line of out.split('\n').filter(Boolean)) {
     const [ref, hash, head, upstream, track] = line.split('\t');
-    if (ref.startsWith('refs/heads/')) state.branches.push({ name: ref.slice(11), hash, current: head === '*', upstream, track });
+    if (ref.startsWith('refs/heads/')) s.branches.push({ name: ref.slice(11), hash, current: head === '*', upstream, track });
     else if (ref.startsWith('refs/remotes/')) {
       const name = ref.slice(13);
-      if (!name.endsWith('/HEAD')) state.remotes.push({ name, hash });
-    } else state.tags.push({ name: ref.slice(10), hash });
+      if (!name.endsWith('/HEAD')) s.remotes.push({ name, hash });
+    } else s.tags.push({ name: ref.slice(10), hash });
   }
-  const cur = state.branches.find((b) => b.current);
-  state.head = cur ? cur.name : null;
-  state.headHash = (await window.api.git(state.repo, ['rev-parse', 'HEAD'])).stdout.trim() || null;
-  const st = await window.api.git(state.repo, ['stash', 'list', '--format=%gd%x09%s']);
-  state.stashes = st.stdout.split('\n').filter(Boolean).map((l) => { const [ref, msg] = l.split('\t'); return { ref, msg }; });
+  const cur = s.branches.find((b) => b.current);
+  s.head = cur ? cur.name : null;
+  s.headHash = (await window.api.git(s.repo, ['rev-parse', 'HEAD'])).stdout.trim() || null;
+  const st = await window.api.git(s.repo, ['stash', 'list', '--format=%gd%x09%s']);
+  s.stashes = st.stdout.split('\n').filter(Boolean).map((l) => { const [ref, msg] = l.split('\t'); return { ref, msg }; });
 }
 
-async function loadLog() {
-  const r = await window.api.git(state.repo, ['log', '--exclude=refs/stash', '--all', '--date-order', '--pretty=format:%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%D%x1f%s%x1f%b%x1e']);
-  state.commits = r.code ? [] : r.stdout.split('\x1e').map((s) => s.trim()).filter(Boolean).map((rec) => {
+async function loadLog(s = state) {
+  const r = await window.api.git(s.repo, ['log', '--exclude=refs/stash', '--all', '--date-order', '--pretty=format:%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%D%x1f%s%x1f%b%x1e']);
+  s.commits = r.code ? [] : r.stdout.split('\x1e').map((s) => s.trim()).filter(Boolean).map((rec) => {
     const [hash, parents, author, email, at, refs, subject, ...body] = rec.split('\x1f');
     // Only whether the message has a description is kept (for the ↩ after the subject), not the text itself.
     const hasBody = body.join('\x1f').trim().length > 0;
-    return { hash, parents: parents ? parents.split(' ') : [], author, email, time: +at * 1000, refs: parseRefs(refs), subject, hasBody };
+    return { hash, parents: parents ? parents.split(' ') : [], author, email, time: +at * 1000, refs: parseRefs(refs, s), subject, hasBody };
   });
-  await prepareGravatars(state.commits);
-  buildGraph();
+  await prepareGravatars(s.commits);
+  buildGraph(s);
 }
 
-function parseRefs(d) {
+function parseRefs(d, s = state) {
   if (!d) return [];
   return d.split(', ').map((r) => {
     if (r.startsWith('HEAD -> ')) return { type: 'head', name: r.slice(8) };
     if (r === 'HEAD') return { type: 'head', name: 'HEAD' };
     if (r.startsWith('tag: ')) return { type: 'tag', name: r.slice(5) };
     if (/\/HEAD$/.test(r)) return null;
-    return { type: r.includes('/') && state.remotes.some((x) => x.name === r) ? 'remote' : 'local', name: r };
+    return { type: r.includes('/') && s.remotes.some((x) => x.name === r) ? 'remote' : 'local', name: r };
   }).filter(Boolean);
 }
 
-async function loadStatus() {
-  const r = await window.api.git(state.repo, ['status', '--porcelain=v1', '-z', '-uall']);
+async function loadStatus(s = state) {
+  const r = await window.api.git(s.repo, ['status', '--porcelain=v1', '-z', '-uall']);
   const parts = r.stdout.split('\0');
   const files = [];
   for (let i = 0; i < parts.length; i++) {
@@ -417,17 +423,17 @@ async function loadStatus() {
     const conflict = x === 'U' || y === 'U' || (x === 'A' && y === 'A') || (x === 'D' && y === 'D');
     files.push({ x, y, path, orig, conflict, staged: !conflict && x !== ' ' && x !== '?', unstaged: !conflict && (y !== ' ' || x === '?'), untracked: x === '?' });
   }
-  await markLfsFiles(files);
-  state.status = files;
-  state.op = await detectOperation();
+  await markLfsFiles(files, s);
+  s.status = files;
+  s.op = await detectOperation(s);
 }
 
 /* ---------- graph ---------- */
 
-function buildGraph() {
+function buildGraph(s = state) {
   let lanes = [];
   let maxLanes = 1;
-  state.graph = state.commits.map((c) => {
+  s.graph = s.commits.map((c) => {
     const top = lanes.slice();
     let col = lanes.indexOf(c.hash);
     if (col < 0) {
@@ -454,7 +460,7 @@ function buildGraph() {
     maxLanes = Math.max(maxLanes, top.length, lanes.length, col + 1);
     return { col, top, parentCols, hash: c.hash };
   });
-  state.graphW = Math.min(maxLanes, 14) * LANE_W + 10;
+  s.graphW = Math.min(maxLanes, 14) * LANE_W + 10;
 }
 
 // Each row's graph is only as wide as the lanes that appear in that row (lines passing through, the commit and its
