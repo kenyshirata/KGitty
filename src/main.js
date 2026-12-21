@@ -19,9 +19,12 @@ function createWindow() {
     // Packaged builds take the icon embedded in the .exe; running from source uses the one in build/.
     ...(fs.existsSync(DEV_ICON) ? { icon: DEV_ICON } : {}),
     autoHideMenuBar: true,
-    // The menus and the title live in the page's own top bar; Windows draws only the window buttons over it.
+    // Windows: the menus and the title live in the page's own top bar and the system draws only the window buttons
+    // over it. macOS: the menus are in the system menu bar; the traffic lights sit at the left of the top bar.
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: nativeTheme.shouldUseDarkColors ? '#1e1f22' : '#ffffff', symbolColor: nativeTheme.shouldUseDarkColors ? '#dddddd' : '#222222', height: 31 },
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 14, y: 9 } }
+      : { titleBarOverlay: { color: nativeTheme.shouldUseDarkColors ? '#1e1f22' : '#ffffff', symbolColor: nativeTheme.shouldUseDarkColors ? '#dddddd' : '#222222', height: 31 } }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -30,7 +33,7 @@ function createWindow() {
     },
   }));
   // Keyboard shortcuts live in the renderer; the default menu would claim Ctrl+R / Ctrl+W for itself.
-  Menu.setApplicationMenu(null);
+  if (process.platform === 'darwin') setNativeMenu([]); else Menu.setApplicationMenu(null);
   win.webContents.on('before-input-event', (_e, input) => {
     const devtools = input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i');
     if (input.type === 'keyDown' && devtools) win.webContents.toggleDevTools();
@@ -266,9 +269,32 @@ ipcMain.handle('set-zoom', (e, f) => { e.sender.setZoomFactor(Math.min(2, Math.m
 
 ipcMain.handle('set-titlebar-colors', (e, color, symbolColor) => {
   const w = BrowserWindow.fromWebContents(e.sender);
-  if (w && typeof w.setTitleBarOverlay === 'function' && /^#[0-9a-f]{3,8}$/i.test(color) && /^#[0-9a-f]{3,8}$/i.test(symbolColor)) w.setTitleBarOverlay({ color, symbolColor, height: 31 });
+  if (process.platform !== 'darwin' && w && typeof w.setTitleBarOverlay === 'function' && /^#[0-9a-f]{3,8}$/i.test(color) && /^#[0-9a-f]{3,8}$/i.test(symbolColor)) w.setTitleBarOverlay({ color, symbolColor, height: 31 });
 });
 
+/* ---------- macOS menu bar ----------
+   On macOS the window's menus (File, View, Repository, ...) are shown in the system menu bar. The page owns the menu
+   definitions and their enabled state and sends them here as plain data; choosing an entry sends its path back and
+   the page runs it. Shortcuts are only displayed (registerAccelerator: false): the page handles the keys itself. */
+function nativeItem(it, path) {
+  if (it.hidden) return null;
+  if (it.type === 'separator') return { type: 'separator' };
+  const label = String(it.label || '');
+  if (it.sub) return { label, enabled: it.enabled !== false, submenu: it.sub.map((s, i) => nativeItem(s, `${path}.${i}`)).filter(Boolean) };
+  const item = { label, enabled: it.enabled !== false, click: () => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('menu-run', path); } };
+  if (it.keys) {
+    const accelerator = String(it.keys).replace(/\bCtrl\b/g, 'Cmd');
+    try { Menu.buildFromTemplate([{ label: 'x', accelerator, registerAccelerator: false }]); Object.assign(item, { accelerator, registerAccelerator: false }); } catch { /* not a valid accelerator: shown without it */ }
+  }
+  return item;
+}
+function setNativeMenu(model) {
+  const menus = (Array.isArray(model) ? model : []).map((m, i) => ({ label: String(m.label || ''), submenu: (m.items || []).map((it, j) => nativeItem(it, `${i}.${j}`)).filter(Boolean) }));
+  // Copy and paste in text boxes need the standard Edit entries; Undo/Redo are left out because Ctrl/Cmd+Z is the app's own undo.
+  const edit = { label: 'Edit', submenu: [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] };
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, ...menus.slice(0, 1), edit, ...menus.slice(1)]));
+}
+ipcMain.handle('set-native-menu', (_e, model) => { if (process.platform === 'darwin') setNativeMenu(model); });
 ipcMain.handle('set-theme-source', (_e, pref) => {
   if (['system', 'light', 'dark'].includes(pref)) nativeTheme.themeSource = pref;
 });
@@ -301,7 +327,8 @@ async function findGitBash() {
 async function findVsCode() {
   const fromPath = (await whereAll('code')).map((c) => path.join(path.dirname(c), '..', 'Code.exe'));
   return firstExisting([path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Microsoft VS Code', 'Code.exe'),
-    path.join(process.env.ProgramFiles || '', 'Microsoft VS Code', 'Code.exe'), ...fromPath]);
+    path.join(process.env.ProgramFiles || '', 'Microsoft VS Code', 'Code.exe'), ...fromPath,
+    ...(process.platform === 'darwin' ? ['/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code', path.join(os.homedir(), 'Applications', 'Visual Studio Code.app', 'Contents', 'Resources', 'app', 'bin', 'code')] : [])]);
 }
 
 // Visual Studio solutions in the repository root and up to two folders below it.
@@ -350,7 +377,68 @@ ipcMain.handle('open-solution', async (_e, repo, rel) => {
   return err || null;
 });
 
-app.whenReady().then(() => {
+/* ---------- file context menu: open, open with, diff in VS Code, save as ---------- */
+const safeRel = (rel) => typeof rel === 'string' && rel && !rel.includes('\0');
+ipcMain.handle('file-exists', (_e, repo, rel) => { try { return safeRel(rel) && fs.statSync(repoPath(repo, rel)).isFile(); } catch { return false; } });
+// A file from a repository can be a program or a script; opening it with its default program would run it.
+const RUNS_CODE = /\.(exe|com|scr|msi|msp|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|reg|cpl|lnk|url|jar|sh|command|app|pkg|dmg|desktop|appimage)$/i;
+ipcMain.handle('open-file', async (_e, repo, rel) => {
+  try {
+    if (!safeRel(rel)) return 'Invalid path.';
+    if (RUNS_CODE.test(rel)) return 'Files that can run code are not opened from here. Use Open With… to pick a program, or show the file in the file manager.';
+    return (await shell.openPath(repoPath(repo, rel))) || null;
+  } catch (e) { return e.message; }
+});
+// "Open With…": the system's own chooser on Windows; on macOS and Linux the user picks the program.
+ipcMain.handle('open-file-with', async (e, repo, rel) => {
+  try {
+    if (!safeRel(rel)) return 'Invalid path.';
+    const file = repoPath(repo, rel);
+    if (process.platform === 'win32') return launch('rundll32.exe', ['shell32.dll,OpenAs_RunDLL', file], path.dirname(file));
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const mac = process.platform === 'darwin';
+    const r = await dialog.showOpenDialog(win, { title: 'Open With…', defaultPath: mac ? '/Applications' : '/usr/bin', properties: ['openFile'], ...(mac ? { filters: [{ name: 'Applications', extensions: ['app'] }] } : {}) });
+    if (r.canceled || !r.filePaths[0]) return null;
+    return launch(mac ? 'open' : r.filePaths[0], mac ? ['-a', r.filePaths[0], file] : [file], path.dirname(file));
+  } catch (err) { return err.message; }
+});
+// One side of a diff: a git object ({ rev, path }, rev being HEAD, a commit, its parent or an index stage :0-:3) or the working file ({ work: true, path }).
+const REV_OK = /^(?:(?:HEAD|[0-9a-f]{7,40})\^?|:[0-3])$/;
+function sideBuffer(repo, s) {
+  return new Promise((resolve) => {
+    if (!s || !safeRel(s.path)) return resolve(null);
+    if (s.work) { try { return resolve(fs.readFileSync(repoPath(repo, s.path))); } catch { return resolve(null); } }
+    if (!REV_OK.test(String(s.rev))) return resolve(null);
+    const spec = `${s.rev}:${s.path}`;
+    execFile('git', ['cat-file', 'blob', spec], { cwd: repo, encoding: 'buffer', maxBuffer: MAX_BLOB, windowsHide: true }, (err, out) => resolve(err ? null : out));
+  });
+}
+ipcMain.handle('diff-in-vscode', async (_e, repo, left, right) => {
+  const code = await findVsCode();
+  if (!code) return 'Visual Studio Code was not found.';
+  try {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kgitty-diff-'));
+    const files = [];
+    for (const [side, label] of [[left, 'before'], [right, 'after']]) {
+      const buf = await sideBuffer(repo, side);
+      const f = path.join(dir, `${label}-${path.basename(side.path)}`);
+      fs.writeFileSync(f, buf || Buffer.alloc(0)); // a side that does not exist (added or deleted file) is empty
+      files.push(f);
+    }
+    return launch(code, ['--diff', files[0], files[1]], path.resolve(repo));
+  } catch (err) { return err.message; }
+});
+// Saves a file, as it is in a commit or in the working copy, under a name the user chooses.
+ipcMain.handle('save-file-as', async (e, repo, side) => {
+  try {
+    const buf = await sideBuffer(repo, side);
+    if (!buf) return 'The file could not be read.';
+    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), { defaultPath: path.join(app.getPath('downloads'), path.basename(side.path)) });
+    if (r.canceled || !r.filePath) return null;
+    fs.writeFileSync(r.filePath, buf);
+    return null;
+  } catch (err) { return err.message; }
+});app.whenReady().then(() => {
   startAskpass();
   require('./updater').init(() => mainWin);
   createWindow();

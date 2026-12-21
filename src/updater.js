@@ -1,8 +1,11 @@
 // Automatic updates from GitHub Releases (electron-updater). The app checks shortly after start and every few
 // hours, tells the window when a newer version exists, and only downloads it when the user agrees.
 // The repository is public, so no access token is needed.
+// macOS: the app is not code-signed, which the system updater (Squirrel.Mac) requires to install an update, and the
+// releases carry no latest-mac.yml. So on macOS the latest release is read from the GitHub API and "Download" opens
+// its page in the browser.
 // KGITTY_UPDATE_URL points the updater at any folder that serves latest.yml (for testing or self-hosting).
-const { app, ipcMain } = require('electron');
+const { app, ipcMain, net, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -60,11 +63,33 @@ function configureFeed() {
   return u;
 }
 
+const IS_MAC = process.platform === 'darwin';
+let macRelease = null; // { version, url } of the newest release, when it is newer than this app
+const versionParts = (v) => String(v).replace(/^v\.?/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+function isNewer(a, b) {
+  const x = versionParts(a), y = versionParts(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+async function checkMac() {
+  send({ state: 'checking' });
+  const r = await net.fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}/releases/latest`, { headers: { 'User-Agent': 'KGitty', Accept: 'application/vnd.github+json' } });
+  if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
+  const rel = await r.json();
+  const version = String(rel.tag_name || '').replace(/^v\.?/i, '');
+  if (version && isNewer(version, app.getVersion())) {
+    macRelease = { version, url: /^https:\/\/github\.com\//.test(rel.html_url || '') ? rel.html_url : `https://github.com/${REPO.owner}/${REPO.repo}/releases/latest` };
+    send({ state: 'available', version, notes: plainNotes(rel.body) });
+  } else {
+    macRelease = null;
+    send({ state: 'none', version: app.getVersion() });
+  }
+}
 async function check(isManual) {
   manual = !!isManual;
   if (!canCheck()) return send({ state: 'dev' });
   if (['checking', 'downloading', 'ready'].includes(state.state)) return send(state);
-  try { await configureFeed().checkForUpdates(); } catch (e) { send({ state: 'error', error: String((e && e.message) || e).split('\n')[0].slice(0, 300) }); }
+  try { if (IS_MAC) await checkMac(); else await configureFeed().checkForUpdates(); } catch (e) { send({ state: 'error', error: String((e && e.message) || e).split('\n')[0].slice(0, 300) }); }
 }
 
 function schedule() {
@@ -89,6 +114,7 @@ function init(winGetter) {
   ipcMain.handle('update-check', () => check(true));
   ipcMain.handle('update-download', async () => {
     manual = true;
+    if (IS_MAC) { if (macRelease) shell.openExternal(macRelease.url); return; }
     try { await setup().downloadUpdate(); } catch (e) { send({ state: 'error', error: String((e && e.message) || e).split('\n')[0].slice(0, 300) }); }
   });
   ipcMain.handle('update-install', () => { if (updater) updater.quitAndInstall(true, true); });

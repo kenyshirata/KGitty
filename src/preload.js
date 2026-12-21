@@ -33,4 +33,12 @@ contextBridge.exposeInMainWorld('api', {
   onAskpassCancel: (cb) => ipcRenderer.on('askpass-cancel', (_e, id) => cb(id)),
   answerAskpass: (id, answer) => ipcRenderer.invoke('askpass-answer', id, answer),
   setAuthOpts: (o) => ipcRenderer.invoke('set-auth-opts', o),
+  fileExists: (repo, rel) => ipcRenderer.invoke('file-exists', repo, rel),
+  openFile: (repo, rel) => ipcRenderer.invoke('open-file', repo, rel),
+  openFileWith: (repo, rel) => ipcRenderer.invoke('open-file-with', repo, rel),
+  diffInVsCode: (repo, left, right) => ipcRenderer.invoke('diff-in-vscode', repo, left, right),
+  saveFileAs: (repo, side) => ipcRenderer.invoke('save-file-as', repo, side),
+  setNativeMenu: (model) => ipcRenderer.invoke('set-native-menu', model),
+  onMenuRun: (cb) => ipcRenderer.on('menu-run', (_e, path) => cb(path)),
+  platform: process.platform,
 });

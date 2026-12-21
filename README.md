@@ -71,7 +71,7 @@ npm start -- path/to/repo  # opens a repository straight away
 npm install
 npx electron-builder --mac dmg --publish never
 ```
-The `.dmg` is written to `dist/`, named after the version and the architecture of the Mac that built it. To choose the architecture, add `--arm64`, `--x64` or `--universal`. `npx electron-builder --mac dir --publish never` only produces the unpacked `dist/mac*/KGitty.app`, which is quicker when you just want to try the build.
+The `.dmg` files are written to `dist/` as `KGitty-<version>-mac-arm64.dmg` and `KGitty-<version>-mac-x64.dmg`. To build only the architecture of your Mac, add `--arm64` or `--x64`. `npx electron-builder --mac dir --publish never` only produces the unpacked `dist/mac*/KGitty.app`, which is quicker when you just want to try the build.
 **First launch of an unsigned build**
 The app is not code-signed or notarized, so macOS Gatekeeper blocks it ("KGitty is damaged" or "cannot be opened"). Drag it to Applications, then either right-click it and choose *Open*, or remove the quarantine flag:
 ```bash
@@ -79,7 +79,8 @@ xattr -dr com.apple.quarantine /Applications/KGitty.app
 ```
 **Notes for macOS**
 - Conflicts open in KGitty's own editor. To hand them to an external tool such as `opendiff` or VS Code, pick it in Preferences and tick *Open conflicts in the tool above*.
-- The release workflow and automatic updates cover only the Windows installer. On macOS, update by pulling the repository and building again.
+- The menus (File, View, Repository, Window, Help) are in the system menu bar instead of the top of the window.
+- The app is not code-signed, so macOS cannot install updates by itself. KGitty still checks the latest GitHub release; when there is a newer one, *Download* opens the release page, where the release workflow also attaches the unsigned `KGitty-<version>-mac-arm64.dmg` and `-x64.dmg`.
 
 ## Releases and automatic updates
 

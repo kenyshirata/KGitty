@@ -1,4 +1,8 @@
 # Changelog
+## 0.2.36 — 2026-12-21
+- File right-click menu redone: Open, Open With, Diff in VS Code, Show in File Explorer, Reset File To (state at / before a commit), Blame/Timeline, History, Show in File Tree, Save as, Copy Path and Copy Full Path. Files in Unstaged and Staged also get Stage, Unstage and Discard changes.
+- macOS: the menus are in the system menu bar and the window buttons no longer cover the top bar.
+- macOS: update checks no longer fail with a missing latest-mac.yml; Download opens the release page, which now also carries the macOS disk images.
 ## 0.2.35 — 2026-12-21
 - Fast-forward other branches: right-click a local branch that is only behind its upstream and choose Fast-forward, or Fast-forward all branches. No checkout is needed and history is never rewritten.
 - Conflicts now open in KGitty's own editor by default, even if Git has a merge.tool configured (common on macOS). The Merge tool button of the banner is now Resolve. Preferences has a new option to use the external tool instead.

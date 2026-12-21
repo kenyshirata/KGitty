@@ -69,17 +69,3 @@ async function showFileHistory(path) {
   };
   drawDiff();
 }
-
-$('#detail-left').addEventListener('contextmenu', (e) => {
-  const row = e.target.closest('.frow');
-  if (!row) return;
-  e.preventDefault();
-  const path = row.dataset.path;
-  ctxMenu(e.clientX, e.clientY, [
-    { label: 'File history', action: () => showFileHistory(path) },
-    { label: 'Blame', action: () => showBlame(path, row.dataset.area === 'commit' && state.sel.type === 'commit' ? state.sel.hash : null) },
-    '-',
-    { label: 'Reveal in Explorer', action: () => window.api.reveal(state.repo + '/' + path) },
-    { label: 'Copy path', action: () => navigator.clipboard.writeText(path) },
-  ]);
-});

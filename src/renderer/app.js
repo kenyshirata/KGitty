@@ -283,19 +283,51 @@ const prompt2 = (title, label, value = '') =>
 const confirm2 = (title, msg, danger = false) =>
   modal({ title, body: `<p>${esc(msg)}</p>`, buttons: [{ label: 'Cancel', value: false }, { label: 'Confirm', value: true, primary: !danger, danger }] });
 
+// Items: { label, action, keys?, disabled?, sub? }. `sub` is a list of items shown in a second panel at the side.
+function closeCtxSub() { document.querySelectorAll('.ctx-sub').forEach((d) => d.remove()); }
 function ctxMenu(x, y, items) {
   const el = $('#ctx');
-  el.innerHTML = items.map((it, i) => (it === '-' ? '<hr>' : `<div data-i="${i}">${esc(it.label)}${it.keys ? `<span class="ctx-keys">${esc(it.keys)}</span>` : ''}</div>`)).join('');
+  closeCtxSub();
+  const rowHtml = (it, i) => (it === '-' ? '<hr>' : `<div data-i="${i}"${it.disabled ? ' class="off"' : ''}>${esc(it.label)}${it.sub ? '<span class="ctx-keys">›</span>' : it.keys ? `<span class="ctx-keys">${esc(it.keys)}</span>` : ''}</div>`);
+  el.innerHTML = items.map(rowHtml).join('');
   el.classList.remove('hidden');
   el.style.left = Math.min(x, innerWidth - 220) + 'px';
   el.style.top = Math.min(y, innerHeight - el.offsetHeight - 8) + 'px';
+  const done = () => { el.classList.add('hidden'); closeCtxSub(); };
+  const openSub = (row, it) => {
+    closeCtxSub();
+    if (it.disabled) return;
+    const d = document.createElement('div');
+    d.className = 'ctx ctx-sub';
+    d.innerHTML = it.sub.map(rowHtml).join('');
+    document.body.appendChild(d);
+    const r = row.getBoundingClientRect();
+    d.style.left = (r.right + d.offsetWidth + 4 > innerWidth ? Math.max(4, r.left - d.offsetWidth - 2) : r.right + 2) + 'px';
+    d.style.top = Math.max(4, Math.min(r.top - 5, innerHeight - d.offsetHeight - 8)) + 'px';
+    d.onclick = (e) => {
+      const sr = e.target.closest('[data-i]');
+      const sit = sr && it.sub[+sr.dataset.i];
+      if (!sit || sit.disabled) return;
+      done();
+      sit.action();
+    };
+  };
+  el.onmouseover = (e) => {
+    const row = e.target.closest('[data-i]');
+    const it = row && items[+row.dataset.i];
+    if (it && it.sub) openSub(row, it); else closeCtxSub();
+  };
   el.onclick = (e) => {
-    const i = e.target.dataset && e.target.dataset.i;
-    el.classList.add('hidden');
-    if (i != null) items[+i].action();
+    const row = e.target.closest('[data-i]');
+    if (!row) return;
+    const it = items[+row.dataset.i];
+    if (it.disabled) return;
+    if (it.sub) return openSub(row, it);
+    done();
+    it.action();
   };
 }
-document.addEventListener('mousedown', (e) => { if (!e.target.closest('#ctx')) $('#ctx').classList.add('hidden'); });
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('#ctx, .ctx-sub')) { $('#ctx').classList.add('hidden'); closeCtxSub(); } });
 
 /* ---------- loading data ---------- */
 

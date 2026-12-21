@@ -139,6 +139,7 @@ pre.diff .hunk { color: var(--hunk-fg); background: var(--hunk-bg); margin-top: 
 .ctx div { padding: 5px 14px; cursor: default; }
 .ctx div:hover { background: var(--accent); color: #fff; }
 .ctx hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+.ctx div.off, .ctx div.off:hover { color: var(--dim); background: none; }
 ::-webkit-scrollbar { width: 11px; height: 11px; }
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
 
@@ -510,6 +511,9 @@ body { display: flex; flex-direction: column; }
 #welcome, #app { height: auto; flex: 1; min-height: 0; }
 .titlebar { position: relative; display: flex; align-items: stretch; height: 32px; padding-right: calc(100vw - env(titlebar-area-width, 100vw)); background: var(--bg); border-bottom: 1px solid var(--border); flex-shrink: 0; user-select: none; -webkit-app-region: drag; }
 .menubar { display: flex; align-items: stretch; padding: 0 4px; -webkit-app-region: no-drag; }
+/* macOS: the menus are in the system menu bar, and the traffic-light buttons sit at the left of the top bar. */
+.mac .menubar { display: none; }
+.mac .titlebar { padding-left: 78px; }
 .tb-title { position: absolute; left: 50%; top: 0; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; max-width: 40%; color: var(--dim); pointer-events: none; }
 .tb-title img { flex-shrink: 0; }
 .tb-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -745,7 +749,7 @@ body { display: flex; flex-direction: column; }
 .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; flex-shrink: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-#ctx > div .ctx-keys { float: right; margin-left: 28px; color: var(--dim); font-size: 12px; }
+#ctx > div .ctx-keys, .ctx-sub > div .ctx-keys { float: right; margin-left: 28px; color: var(--dim); font-size: 12px; }
 
 pre.diff .gn { display: inline-block; min-width: 4ch; text-align: right; color: var(--dim); margin-right: 8px; user-select: none; }
 pre.diff .gn + .gn { margin-right: 10px; }

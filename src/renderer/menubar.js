@@ -231,7 +231,7 @@ document.addEventListener('mousedown', (e) => {
 }, true);
 document.addEventListener('keydown', (e) => {
   if (mbOpen >= 0) return menuKey(e);
-  if (e.altKey && !e.ctrlKey && !e.shiftKey && !overlayOpen()) {
+  if (e.altKey && !e.ctrlKey && !e.shiftKey && !IS_MAC && !overlayOpen()) {
     const i = MENUS.findIndex((m) => m.key === e.key.toLowerCase());
     if (i >= 0) { e.preventDefault(); e.stopPropagation(); openMenu(i); const first = $('.mb-drop.main .mb-item:not(.off)'); if (first) first.classList.add('hot'); }
   }
@@ -251,3 +251,38 @@ window.kgSyncTitleBar = () => {
   if (window.api && window.api.setTitleBarColors) window.api.setTitleBarColors(cs.getPropertyValue('--bg').trim(), cs.getPropertyValue('--fg').trim());
 };
 window.kgSyncTitleBar();
+
+/* ---------- macOS: the menus live in the system menu bar ---------- */
+// The page keeps the menu definitions; the main process shows them in the menu bar and sends back the path of the
+// entry that was chosen. The page's own menu bar is hidden (see `.mac` in styles.css).
+const IS_MAC = !!(window.api && window.api.platform === 'darwin');
+if (IS_MAC) {
+  document.documentElement.classList.add('mac');
+  const model = () => MENUS.map((m) => ({
+    label: window.t(m.label),
+    items: m.items.map(function conv(it) {
+      if (it === '-') return { type: 'separator' };
+      if (it.sub) return { label: window.t(it.label), enabled: !it.when || !!it.when(), sub: it.sub.map(conv) };
+      return { label: window.t(it.label), keys: it.keys || '', enabled: !it.when || !!it.when(), hidden: it.label === 'Exit' };
+    }),
+  }));
+  let sentMenu = '';
+  const syncNativeMenu = () => {
+    let json;
+    try { json = JSON.stringify(model()); } catch { return; }
+    if (json === sentMenu) return;
+    sentMenu = json;
+    window.api.setNativeMenu(JSON.parse(json));
+  };
+  window.api.onMenuRun((path) => {
+    const idx = path.split('.').map(Number);
+    let list = MENUS[idx[0]] && MENUS[idx[0]].items, it = null;
+    for (const n of idx.slice(1)) { if (!list) return; it = list[n]; list = it && it.sub; }
+    if (it && it.run && (!it.when || it.when())) it.run();
+  });
+  // Enabled entries depend on the repository and tab shown, so the menu is compared (cheaply) once a second and
+  // resent only when something changed.
+  setInterval(syncNativeMenu, 1000);
+  window.addEventListener('focus', syncNativeMenu);
+  syncNativeMenu();
+}

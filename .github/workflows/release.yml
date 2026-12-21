@@ -58,3 +58,26 @@ jobs:
           $names = @(gh release view $TAG --json assets --jq '.assets[].name')
           Write-Host "Assets: $($names -join ', ')"
           foreach ($f in $files) { if ($names -notcontains [IO.Path]::GetFileName($f)) { throw "Missing from the release: $f" } }
+
+  macos:
+    # The macOS disk images are added to the release the Windows job creates. They are not code-signed.
+    needs: windows
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the disk images
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dmg --publish never
+      - name: Add them to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -e
+          gh release upload "$TAG" dist/KGitty-*-mac-*.dmg --clobber
